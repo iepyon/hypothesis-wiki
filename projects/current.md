@@ -1,10 +1,10 @@
 # 現在のプロジェクト
 
 ```yaml
-current-project: ai-reskilling
+current-project: self
 ```
 
-現在アクティブなプロジェクトは **ai-reskilling**（AI時代のリスキリングを題材にした `/desk-research` のテスト検証）。
+現在アクティブなプロジェクトは **self**（このツール自体を題材にしたドッグフーディング）。
 
 スキル（`/new-project` `/desk-research` `/formulate` `/plan` `/prototype` `/ingest` `/view` `/decide` `/lint`）は、まずこのファイルで
 現在のプロジェクト `<slug>` を確認し、`projects/<slug>/` 配下の `sources/`・`wiki/` を対象に動く。
