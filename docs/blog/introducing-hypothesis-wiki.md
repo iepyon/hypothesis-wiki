@@ -7,9 +7,9 @@
 
 ### 🎬 まずは3分の動画で
 
-[![使い方動画（約3分）](images/00-video-poster.png)](hypothesis-wiki-howto.mp4)
+https://github.com/user-attachments/assets/664affd0-02a4-4ae7-a79f-4efbb117ea3a
 
-▶ [hypothesis-wiki-howto.mp4](hypothesis-wiki-howto.mp4)（約3分・字幕つき・音声なし）
+（約3分・字幕つき・音声なし。再生されない場合は [hypothesis-wiki-howto.mp4](hypothesis-wiki-howto.mp4) をダウンロードしてご覧ください）
 「こんな場面で → こう頼むと → どのスキルが動いて → 何が嬉しいか」を10のシーンで紹介しています。
 
 ---
