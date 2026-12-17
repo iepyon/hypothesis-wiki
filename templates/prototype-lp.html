@@ -153,11 +153,11 @@
     </div>
     <div class="wrap">
       <div class="pains">
-        <!-- 検証済み(高確信)の課題仮説には <span class="tag">検証済み</span> を付ける。それ以外は付けない。 -->
-        <div class="pain"><svg class="ico" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><div>{{ペイン1（課題仮説から）}}<span class="tag">検証済み</span></div></div>
-        <div class="pain"><svg class="ico" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><div>{{ペイン2}}<span class="tag">検証済み</span></div></div>
-        <div class="pain"><svg class="ico" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><div>{{ペイン3}}</div></div>
-        <div class="pain"><svg class="ico" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><div>{{ペイン4}}</div></div>
+        <!-- {{検証済みタグ}} は、対象の課題仮説の status が 検証済み のときだけ <span class="tag">検証済み</span> に置き換え、それ以外は空にする。 -->
+        <div class="pain"><svg class="ico" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><div>{{ペイン1（課題仮説から）}}{{検証済みタグ}}</div></div>
+        <div class="pain"><svg class="ico" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><div>{{ペイン2}}{{検証済みタグ}}</div></div>
+        <div class="pain"><svg class="ico" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><div>{{ペイン3}}{{検証済みタグ}}</div></div>
+        <div class="pain"><svg class="ico" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><div>{{ペイン4}}{{検証済みタグ}}</div></div>
       </div>
     </div>
   </section>
@@ -204,9 +204,9 @@
     <div class="wrap center"><span class="kicker">Pricing</span><h2 class="sec">シンプルな料金（デモ）</h2><p class="lead">＊金額はプロトタイプ検証用の仮の表示です。</p></div>
     <div class="wrap">
       <div class="plans">
-        <div class="plan"><h3>{{プラン1名}}</h3><div class="price">{{価格1}}<small>{{単位}}</small></div><ul><li>{{特典}}</li><li>{{特典}}</li></ul><button class="btn ghost" style="width:100%;" onclick="thx.showModal()">{{CTA}}</button></div>
-        <div class="plan pop"><h3>{{プラン2名}}</h3><div class="price">{{価格2}}<small>{{単位}}</small></div><ul><li>{{特典}}</li><li>{{特典}}</li><li>{{特典}}</li></ul><button class="btn" style="width:100%;" onclick="thx.showModal()">{{CTA文言}}</button></div>
-        <div class="plan"><h3>{{プラン3名}}</h3><div class="price">{{価格3}}</div><ul><li>{{特典}}</li><li>{{特典}}</li></ul><button class="btn ghost" style="width:100%;" onclick="thx.showModal()">{{CTA}}</button></div>
+        <div class="plan"><h3>{{プラン1名}}</h3><div class="price">{{価格1}}<small>{{単位}}</small></div><ul><li>{{プラン1特典1}}</li><li>{{プラン1特典2}}</li></ul><button class="btn ghost" style="width:100%;" onclick="thx.showModal()">{{プラン1のCTA}}</button></div>
+        <div class="plan pop"><h3>{{プラン2名}}</h3><div class="price">{{価格2}}<small>{{単位}}</small></div><ul><li>{{プラン2特典1}}</li><li>{{プラン2特典2}}</li><li>{{プラン2特典3}}</li></ul><button class="btn" style="width:100%;" onclick="thx.showModal()">{{CTA文言}}</button></div>
+        <div class="plan"><h3>{{プラン3名}}</h3><div class="price">{{価格3}}</div><ul><li>{{プラン3特典1}}</li><li>{{プラン3特典2}}</li></ul><button class="btn ghost" style="width:100%;" onclick="thx.showModal()">{{プラン3のCTA}}</button></div>
       </div>
     </div>
   </section>

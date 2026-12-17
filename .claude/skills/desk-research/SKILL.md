@@ -45,7 +45,7 @@ description: 対象ドメインを実Web検索で調べ、想定ユーザの状�
 7. **相互リンクを張る** — ACT 本文に対象仮説の `[[<PREFIX>-H-NNN]]`、各仮説の系譜/確信度履歴に `[[<PREFIX>-ACT-NNN]]` を書く（frontmatter 配列だけにしない）。schema層（`playbooks/` など vault 内の接頭辞つきノートでないファイル）への参照は**相対mdリンク**で書く（wikilink は解決しない）。
 
 8. **index と log を更新する** — `wiki/index.md` の該当タイプ表に新仮説の行を追加。`wiki/log.md` に**追記のみ**で1行足す:
-   `## [YYYY-MM-DD] desk-research | ACT-NNN <要約> → H-NNN..H-NNN 新規起票 確信度3-4/未検証`
+   `## [YYYY-MM-DD] desk-research | <PREFIX>-ACT-NNN <要約> → <PREFIX>-H-NNN..<PREFIX>-H-NNN 新規起票 確信度3-4/未検証`
 
 ## 守ること
 
