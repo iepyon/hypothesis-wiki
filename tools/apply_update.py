@@ -23,11 +23,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hwlint import HISTORY_HEADER, entity_of  # noqa: E402
-from ontology import ACT_OUTCOMES  # noqa: E402
+from hwlint import HISTORY_HEADER, entity_of, parse_id_array  # noqa: E402
+from ontology import ACT_OUTCOMES, is_fictional_activity  # noqa: E402
 from wikiops import (  # noqa: E402
     Changes, ToolError, append_log_text, append_table_row, check_confidence, check_date,
-    is_fictional_text, log_line, open_project, refresh_index, run, set_fm, table_cell, today,
+    log_line, open_project, refresh_index, run, set_fm, table_cell, today,
 )
 
 ACT_UPDATE_HEADER = "### 確信度の更新"
@@ -35,8 +35,12 @@ ACT_UPDATE_HEADER = "### 確信度の更新"
 ACT_PLACEHOLDER = r"^\|\s*(?:—|\[\[H-NNN\]\])\s*\|\s*—\s*\|"
 
 
-def plan_updates(project, source: str, updates: list, fictional: bool, lower_only=False) -> list:
-    """[(H-ID, 旧確信度, 新確信度, 旧ステータス, 新ステータス, 根拠)] を検査して返す。"""
+def plan_updates(project, source: str, updates: list, fictional: bool, lower_only=False,
+                 targets=None) -> list:
+    """[(H-ID, 旧確信度, 新確信度, 旧ステータス, 新ステータス, 根拠)] を検査して返す。
+
+    targets: 根拠が ACT のとき、その hypotheses（検証対象）。ここに無い仮説は動かさない
+    （履歴が ACT を引くのに ACT 側から仮説へのリンクが無い片側リンクを作らないため）。"""
     seen, out = set(), []
     for rid, conf, status, reason in updates:
         if rid in seen:
@@ -44,6 +48,9 @@ def plan_updates(project, source: str, updates: list, fictional: bool, lower_onl
         seen.add(rid)
         if rid not in project.records or entity_of(rid) != "H":
             raise ToolError(f"仮説 {rid} のレコードが無い")
+        if targets is not None and rid not in targets:
+            raise ToolError(f"{rid} は {source} の hypotheses（検証対象）に無い。"
+                            f"検証対象なら先に {source} の hypotheses と本文「対象仮説:」に足す")
         fm = project.records[rid][1]
         prev = int(fm.get("confidence", "0") or 0)
         if not reason.strip():
@@ -101,7 +108,9 @@ def main() -> int:
     if not a.update and not a.outcome:
         raise ToolError("--update も --outcome も無い（変えるものが無い）")
 
-    rows = plan_updates(project, src, [tuple(u) for u in a.update], is_fictional_text(src_text), a.lower_only)
+    fictional = kind == "ACT" and is_fictional_activity(src_fm, src_text)
+    targets = parse_id_array(src_fm.get("hypotheses", "")) if kind == "ACT" else None
+    rows = plan_updates(project, src, [tuple(u) for u in a.update], fictional, a.lower_only, targets)
     log_type = a.log_type or (src_fm.get("type", "") if kind == "ACT" else "decision")
     line = log_line(date, log_type, src, a.summary, a.effect or effect_text(rows))
 

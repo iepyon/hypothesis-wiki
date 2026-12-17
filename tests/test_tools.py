@@ -153,7 +153,7 @@ class ApplyUpdateTest(unittest.TestCase):
                "--date", "2026-07-02")
         if fictional:
             p = t.wiki("activities/DEMO-ACT-001.md")
-            p.write_text(p.read_text(encoding="utf-8") + "\n架空データ（シミュレーション）。\n", encoding="utf-8")
+            p.write_text(p.read_text(encoding="utf-8") + "\n> ⚠️ 架空データ（シミュレーション）。\n", encoding="utf-8")
         return t
 
     def test_writes_all_places_consistently(self):
@@ -249,6 +249,83 @@ class FlowOptionsTest(unittest.TestCase):
             self.assertEqual(r.returncode, 2)
             t.tool("apply_update", "--source", "DEMO-ACT-001", "--summary", "s", "--lower-only", "--outcome", "判断保留",
                    "--update", "DEMO-H-001", "1", "未検証", "〈二次〉反証耐性を確認し据え置き")
+            self.assertEqual(t.errors(), [])
+
+
+class ReviewFixesTest(unittest.TestCase):
+    """コードレビュー指摘の回帰テスト。"""
+
+    def test_act_without_riskiest_assumption_is_empty_not_placeholder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t = demo_repo(tmp)
+            t.tool("new_record", "H", "--title", "a", "--type", "課題仮説")
+            t.tool("new_record", "ACT", "--title", "i", "--type", "interview", "--hypotheses", "DEMO-H-001")
+            act = t.read("activities/DEMO-ACT-001.md")
+            self.assertRegex(act, r"(?m)^riskiest-assumption: *$")
+            self.assertNotIn("最もリスクの高い前提を一文で", act)
+
+    def test_audit_act_talking_about_fiction_is_not_capped(self):
+        # /chabudai の監査 ACT は本文で「架空」を論じるが、それ自体は架空データ由来ではない
+        with tempfile.TemporaryDirectory() as tmp:
+            t = demo_repo(tmp)
+            t.tool("new_record", "H", "--title", "a", "--type", "課題仮説")
+            t.tool("new_record", "ACT", "--title", "実測", "--type", "mvp-test", "--hypotheses", "DEMO-H-001")
+            t.tool("apply_update", "--source", "DEMO-ACT-001", "--summary", "s",
+                   "--update", "DEMO-H-001", "9", "検証済み", "〈支払い〉10社が前払い")
+            t.tool("new_record", "ACT", "--title", "監査", "--type", "self-reflection", "--hypotheses", "DEMO-H-001",
+                   "--riskiest-assumption", "架空/現行データでの確信度が証拠の階梯を満たす")
+            t.tool("apply_update", "--source", "DEMO-ACT-002", "--summary", "監査", "--lower-only",
+                   "--update", "DEMO-H-001", "9", "検証済み", "〈支払い〉実観測の前払いで反証耐性を確認し据え置き")
+            self.assertEqual([p for p in t.errors() if p.check == "fictional-cap"], [])
+
+    def test_fictional_act_by_title_is_capped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t = demo_repo(tmp)
+            t.tool("new_record", "H", "--title", "a", "--type", "課題仮説")
+            t.tool("new_record", "ACT", "--title", "面談（シミュレーション）", "--type", "interview",
+                   "--hypotheses", "DEMO-H-001")
+            r = t.tool("apply_update", "--source", "DEMO-ACT-001", "--summary", "s",
+                       "--update", "DEMO-H-001", "9", "検証済み", "〈支払い〉x", check=False)
+            self.assertEqual(r.returncode, 2)
+
+    def test_next_id_sees_short_and_japanese_adjacent_ids_in_log(self):
+        for line in ("## [2026-07-03] hypothesis | H-003 取り下げ → 欠番",
+                     "## [2026-07-03] hypothesis | 仮説DEMO-H-003を取り下げ → 欠番"):
+            with tempfile.TemporaryDirectory() as tmp:
+                t = demo_repo(tmp)
+                t.tool("new_record", "H", "--title", "a", "--type", "課題仮説", "--no-log")
+                log = t.wiki("log.md")
+                log.write_text(log.read_text(encoding="utf-8") + line + "\n", encoding="utf-8")
+                self.assertEqual(t.tool("next_id", "H").stdout.strip(), "DEMO-H-004", line)
+                # 短い形でしか log に無い取り下げ ID にも append_log で追記できる
+                t.tool("append_log", "hypothesis", "DEMO-H-003", "取り下げ補記", "欠番")
+                # ACT-003 のような別種別の番号は H に数えない
+                self.assertEqual(t.tool("next_id", "ACT").stdout.strip(), "DEMO-ACT-001")
+
+    def test_update_outside_act_hypotheses_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t = demo_repo(tmp)
+            t.tool("new_record", "H", "--title", "a", "--type", "課題仮説")
+            t.tool("new_record", "H", "--title", "b", "--type", "課題仮説")
+            t.tool("new_record", "ACT", "--title", "i", "--type", "interview", "--hypotheses", "DEMO-H-001")
+            r = t.tool("apply_update", "--source", "DEMO-ACT-001", "--summary", "s",
+                       "--update", "DEMO-H-002", "5", "検証中", "〈自認〉x", check=False)
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("hypotheses", r.stdout + r.stderr)
+            self.assertIn("confidence: 1", t.read("hypotheses/DEMO-H-002.md"))
+
+    def test_new_record_rejects_cycles_and_dedupes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t = demo_repo(tmp)
+            t.tool("new_record", "H", "--title", "a", "--type", "課題仮説")
+            t.tool("new_record", "H", "--title", "b", "--type", "課題仮説", "--led-from", "DEMO-H-001")
+            for args in (["--leads-to", "DEMO-H-001", "--led-from", "DEMO-H-001"],     # 2点循環
+                         ["--leads-to", "DEMO-H-001", "--led-from", "DEMO-H-002"]):    # 1→2→new→1
+                r = t.tool("new_record", "H", "--title", "x", "--type", "課題仮説", *args, check=False)
+                self.assertEqual(r.returncode, 2, args)
+            self.assertFalse(t.wiki("hypotheses/DEMO-H-003.md").exists())
+            t.tool("new_record", "H", "--title", "c", "--type", "課題仮説", "--leads-to", "DEMO-H-001,DEMO-H-001")
+            self.assertIn("leads-to: [DEMO-H-001]\n", t.read("hypotheses/DEMO-H-003.md"))
             self.assertEqual(t.errors(), [])
 
 

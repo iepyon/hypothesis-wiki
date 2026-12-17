@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_views import importance, read_stage, relation_edges  # noqa: E402
 from hwlint import EVIDENCE_RE, entity_of  # noqa: E402
 from ontology import (  # noqa: E402
-    FICTIONAL_MARKERS, HIGH_CONFIDENCE_MIN, IMPORTANCE_FOCUS, PROBLEM_TYPES, SOLUTION_TYPES,
+    FICTIONAL_MARKERS, HIGH_CONFIDENCE_MIN, is_fictional_activity, IMPORTANCE_FOCUS, PROBLEM_TYPES, SOLUTION_TYPES,
 )
 from wikiops import open_project, run  # noqa: E402
 
@@ -74,8 +74,8 @@ def risk_rows(project) -> list:
                     stack.append(n)
         return sorted(seen)
 
-    fictional_acts = {s for s, (_, _, body) in project.records.items()
-                      if entity_of(s) == "ACT" and any(m in body for m in FICTIONAL_MARKERS)}
+    fictional_acts = {s for s, (_, fm, body) in project.records.items()
+                      if entity_of(s) == "ACT" and is_fictional_activity(fm, body)}
     addressed_by = {}
     for rel, s, t in edges:
         if rel.field == "addresses":

@@ -12,13 +12,14 @@ log.types で検査する。確信度・ステータスの変更は apply_update
 ID に `-` を渡すと ID なしの行になる（lint など）。ID は実在レコードか、log に既出のID（取り下げ）であること。
 """
 import argparse
-import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ontology import ID_RE, LOG_TYPES  # noqa: E402
-from wikiops import ToolError, append_log_text, check_date, log_line, open_project, run, today  # noqa: E402
+from wikiops import (  # noqa: E402
+    ToolError, append_log_text, check_date, log_id_numbers, log_line, open_project, run, today,
+)
 
 
 def main() -> int:
@@ -39,7 +40,8 @@ def main() -> int:
     else:
         if not ID_RE.match(a.id) or not a.id.startswith(prefix + "-"):
             raise ToolError(f"ID '{a.id}' が規約外（{prefix}-H/ACT/DEC-NNN）")
-        if a.id not in project.records and not re.search(rf"\b{re.escape(a.id)}\b", project.log):
+        kind, num = a.id[len(prefix) + 1:].rsplit("-", 1)
+        if a.id not in project.records and int(num) not in log_id_numbers(project.log, prefix, kind):
             raise ToolError(f"{a.id} のレコードが無く、log にも記録が無い")
         line = log_line(date, a.type, a.id, a.summary, a.effect)
     path = project.wiki / "log.md"

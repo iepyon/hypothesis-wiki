@@ -100,6 +100,19 @@ CONFIDENCE_MIN = _SM["confidence"]["min"]
 CONFIDENCE_MAX = _SM["confidence"]["max"]
 FICTIONAL_CAP = _SM["confidence"].get("fictional-cap", 8)
 FICTIONAL_MARKERS = tuple(_SM["confidence"].get("fictional-markers", ("架空", "シミュレーション")))
+
+
+def is_fictional_activity(fm: dict, text: str) -> bool:
+    """ACT が架空/シミュレーションデータ由来か（fictional-cap の判定に使う）。
+
+    明示する場所だけを見る: frontmatter の title・本文の `生データ:` 行・`> ⚠️` で始まる注記行。
+    本文の散文は見ない（架空データ*について*書いた監査 ACT（/chabudai）や、
+    確信度の更新表の根拠に 〈架空〉 と書いただけの ACT を架空由来と誤判定しないため）。"""
+    places = [fm.get("title", "")] + [ln for ln in text.splitlines()
+                                      if ln.startswith(("生データ:", "> ⚠️"))]
+    return any(m in p for m in FICTIONAL_MARKERS for p in places)
+
+
 # status → 確信度の許容域 {status: {"min"/"max": n}}（status↔confidence 矛盾検出に使う）
 STATUS_BOUNDS = {k: dict(v) for k, v in _SM["confidence"].get("status-bounds", {}).items()}
 # 確信度の帯 → 要求する証拠の階梯の最低段 [(min_confidence, floor_name), ...]（強い順に評価）

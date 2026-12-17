@@ -46,8 +46,8 @@ description: 曖昧なアイデアや思いつきを、反証可能な仮説レ�
 
 - **反証との区別**: 起票直後・検証活動（ACT）に未紐づけの取り下げは**反証ではない**（証拠で崩れたわけではない、単なる撤回）。検証活動に紐づいて否定された場合は取り下げでなく `/ingest` の**反証**（status `反証`）で扱う。
 - **手順**:
-  1. 対象レコード `wiki/hypotheses/<PREFIX>-H-NNN.md` を削除する。
-  2. log に記録する: `python3 tools/append_log.py hypothesis <PREFIX>-H-NNN "取り下げ（ユーザー判断）" "レコード削除。反証ではない。ID <PREFIX>-H-NNN は欠番として再利用しない"`（この記録があるので `new_record.py` は番号を再利用しない）
+  1. **先に** log に記録する（レコードがまだあるうちに。`append_log.py` は実在しない ID を、log に既出でない限り拒否する）: `python3 tools/append_log.py hypothesis <PREFIX>-H-NNN "取り下げ（ユーザー判断）" "レコード削除。反証ではない。ID <PREFIX>-H-NNN は欠番として再利用しない"`（この記録があるので `new_record.py` は番号を再利用しない）
+  2. 記録できたら、対象レコード `wiki/hypotheses/<PREFIX>-H-NNN.md` を削除する。
   3. **IDは欠番として残し、再利用しない**（不変ルール5）。詰め直し（リナンバリング）はしない。
   4. 他レコードの被参照（本文 `[[<PREFIX>-H-NNN]]` と frontmatter の `leads-to` 等）を `grep` で洗い出し、残る仮説へ繋ぎ直すか記述を修正する（リンク切れを残さない。`python3 tools/hwlint.py` で確認）。
   5. `python3 tools/gen_views.py index` で index の表を再生成する（ビューはターン終了時のフックが再生成する）。

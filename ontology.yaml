@@ -187,7 +187,9 @@ state-machines:
     min: 1
     max: 10
     fictional-cap: 8          # 架空/シミュレーションデータ由来の確信度は上限8
-    fictional-markers: [架空, シミュレーション]   # 架空データを示す本文マーカー語彙（fictional-cap 判定に使う）
+    fictional-markers: [架空, シミュレーション]   # 架空データを示すマーカー語彙（fictional-cap 判定に使う）
+    # ACT が架空由来かは、ACT の title・本文の `生データ:` 行・`> ⚠️` 注記行にマーカーがあるかで判定する（本文の散文は見ない）。
+    # 履歴行の根拠セルに 〈架空〉タグ・マーカーがあれば、その行も架空由来とみなす。
     # status × 確信度の許容域（外れたら warning）。検証の2軸の食い違い（矛盾）を検出する。
     status-bounds:
       検証済み: {min: 5}      # 検証済みなのに確信度が低い

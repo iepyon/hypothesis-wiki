@@ -17,19 +17,19 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hwlint import Project  # noqa: E402
-from wikiops import open_project, run  # noqa: E402
+from wikiops import log_id_numbers, open_project, run  # noqa: E402
 
 KINDS = ("H", "ACT", "DEC")
 
 
 def used_numbers(project: Project, prefix: str, kind: str) -> set:
-    pat = re.compile(rf"\b{re.escape(prefix)}-{kind}-(\d+)\b")
+    pat = re.compile(rf"{re.escape(prefix)}-{kind}-(\d+)")
     nums = set()
     for rid in project.records:
         m = pat.fullmatch(rid)
         if m:
             nums.add(int(m.group(1)))
-    nums.update(int(n) for n in pat.findall(project.log))
+    nums.update(log_id_numbers(project.log, prefix, kind))
     return nums
 
 

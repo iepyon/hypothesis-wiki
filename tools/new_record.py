@@ -25,10 +25,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_views import importance, read_stage  # noqa: E402
 from hwlint import entity_of, parse_frontmatter, parse_id_array, strip_comments  # noqa: E402
 from next_id import next_id  # noqa: E402
-from ontology import ACT_TYPES, DEC_TYPES, H_TYPES, STAGES  # noqa: E402
+from ontology import ACT_TYPES, DEC_TYPES, H_TYPES, STAGES, is_fictional_activity  # noqa: E402
 from sync_relations import sync_text  # noqa: E402
 from wikiops import (  # noqa: E402
-    Changes, ToolError, append_log_text, check_confidence, check_date, id_array, is_fictional_text,
+    Changes, ToolError, append_log_text, check_confidence, check_date, id_array,
     log_line, open_project, refresh_index, run, set_fm, table_cell, today,
 )
 
@@ -37,7 +37,25 @@ TEMPLATES = {"H": "hypothesis.md", "ACT": "activity.md", "DEC": "decision.md"}
 
 
 def split_ids(value) -> list:
-    return [x.strip() for x in re.split(r"[,\s]+", value or "") if x.strip()]
+    """カンマ/空白区切りの ID 列（重複は最初の1つだけ残す）。"""
+    return list(dict.fromkeys(x.strip() for x in re.split(r"[,\s]+", value or "") if x.strip()))
+
+
+def leads_to_cycle(project, leads, led_from) -> list:
+    """新仮説 N に N→leads と led_from→N の leads-to を張ったとき閉じる循環の (先, 上流) を返す。
+    N は新規なので、循環は「leads のどれかから既存の leads-to を辿って led_from のどれかに届く」ときだけ。"""
+    graph = {s: parse_id_array(fm.get("leads-to", "")) for s, (_, fm, _) in project.records.items()}
+    hits = []
+    for start in leads:
+        seen, stack = set(), [start]
+        while stack:
+            n = stack.pop()
+            if n in seen:
+                continue
+            seen.add(n)
+            stack.extend(graph.get(n, []))
+        hits += [(start, up) for up in led_from if up in seen]
+    return hits
 
 
 def require(project, ids, kind, flag) -> list:
@@ -63,7 +81,7 @@ def build_h(project, rid, a, stage, date, ch) -> str:
     source = a.source
     if source:
         require(project, [source], "ACT", "--source")
-    fictional = bool(source) and is_fictional_text(project.records[source][2])
+    fictional = bool(source) and is_fictional_activity(project.records[source][1], project.records[source][2])
     reason = a.reason or "初期作成（勘・思いつき）"
     conf = check_confidence(a.confidence, a.status, reason, fictional=fictional)
     derived = require(project, split_ids(a.derived_from), "H", "--derived-from")
@@ -72,6 +90,11 @@ def build_h(project, rid, a, stage, date, ch) -> str:
     leads = require(project, split_ids(a.leads_to), "H", "--leads-to")
     addresses = require(project, split_ids(a.addresses), "H", "--addresses")
     led_from = require(project, split_ids(a.led_from), "H", "--led-from")
+    cycle = leads_to_cycle(project, leads, led_from)
+    if cycle:
+        start, up = cycle[0]
+        raise ToolError(f"leads-to が循環する（新仮説→{start}→…→{up}→新仮説）。"
+                        "--leads-to と --led-from の向きを見直す")
 
     text = fill_common(a.template_text, rid, a.title)
     for key, value in (("short-title", a.short_title or ""), ("type", a.type), ("status", a.status),
@@ -118,8 +141,8 @@ def build_act(project, rid, a, stage, date, ch) -> str:
     text = set_fm(text, "date", date)
     text = set_fm(text, "stage", a.stage)
     text = set_fm(text, "hypotheses", id_array(hyps))
-    if a.riskiest_assumption:
-        text = set_fm(text, "riskiest-assumption", a.riskiest_assumption)
+    # 省略時は空にする（雛形の説明文を値として残さない。board は空なら表示しない）
+    text = set_fm(text, "riskiest-assumption", (a.riskiest_assumption or "").strip())
     text = set_fm(text, "outcome", "")
     links = " ".join(f"[[{h}]]" for h in hyps)
     text = re.sub(r"^対象仮説: \[\[H-NNN\]\]$", lambda _: f"対象仮説: {links}", text, count=1, flags=re.MULTILINE)

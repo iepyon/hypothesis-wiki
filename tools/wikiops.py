@@ -200,6 +200,16 @@ def log_line(date: str, log_type: str, rid: str, summary: str, effect: str) -> s
     return f"## [{check_date(date)}] {log_type} | {rid} {summary.strip()} → {effect.strip()}"
 
 
+def log_id_numbers(log_text: str, prefix: str, kind: str) -> set:
+    """log に現れた kind（H/ACT/DEC）の番号の集合。接頭辞つき（SELF-H-011）と短い形（H-011）の両方を拾う。
+
+    `\\b` は使わない（Python の Unicode 正規表現では日本語も \\w なので「SELF-H-011を取り下げ」に
+    境界が無く取りこぼす）。前は英数字とハイフン以外、後ろは数字以外であることだけを見る。
+    log はプロジェクトごとなので、短い形もこのプロジェクトの ID とみなす。"""
+    pat = re.compile(rf"(?<![A-Za-z0-9-])(?:{re.escape(prefix)}-)?{kind}-(\d+)(?!\d)")
+    return {int(n) for n in pat.findall(log_text)}
+
+
 def append_log_text(log_text: str, line: str) -> str:
     """log.md の本文に1行追記した結果を返す（過去行は触らない）。日付が変わるときは空行で区切る。"""
     text = log_text if log_text.endswith("\n") or not log_text else log_text + "\n"

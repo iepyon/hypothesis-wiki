@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # 語彙(enum)・型・関係・状態機械の定義は ontology.yaml が唯一の正本。ここには再定義しない。
 from ontology import (  # noqa: E402
     STATUSES, STAGES, H_TYPES, ACT_TYPES, DEC_TYPES, ID_RE,
-    CONFIDENCE_MIN, CONFIDENCE_MAX, FICTIONAL_CAP, FICTIONAL_MARKERS,
+    CONFIDENCE_MIN, CONFIDENCE_MAX, FICTIONAL_CAP, FICTIONAL_MARKERS, is_fictional_activity,
     EVIDENCE_TAGS, EVIDENCE_LADDER, EVIDENCE_RANK, EVIDENCE_FLOOR,
     STATUS_BOUNDS, RELATIONS, ACT_OUTCOMES,
 )
@@ -379,10 +379,10 @@ def check_fictional_cap(project) -> list:
 
     履歴の**全行**を走査する（最終行だけでなく、確信度を上限超へ押し上げた中間行の
     架空根拠も取りこぼさない）。行の根拠が架空と判定されるのは、(a) 紐づく ACT が
-    架空マーカーを含む、(b) 根拠セルに 〈架空〉タグ、(c) 根拠セルに架空マーカー、のいずれか。"""
+    架空由来（title か `生データ:` 行にマーカー。ontology.is_fictional_activity）、(b) 根拠セルに 〈架空〉タグ、(c) 根拠セルに架空マーカー、のいずれか。"""
     problems = []
-    fictional_acts = {stem for stem, (_, _, body) in project.records.items()
-                      if "-ACT-" in stem and any(m in body for m in FICTIONAL_MARKERS)}
+    fictional_acts = {stem for stem, (_, fm, body) in project.records.items()
+                      if "-ACT-" in stem and is_fictional_activity(fm, body)}
     for stem, _, _, rows in project.hyp_records():
         for row in rows:
             rc = row["confidence"]

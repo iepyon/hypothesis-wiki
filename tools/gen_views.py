@@ -25,7 +25,7 @@ from hwlint import Project, parse_id_array, strip_comments, entity_of  # noqa: E
 # 型・関係・状態機械の定義は ontology.yaml が唯一の正本（ここに再定義しない）。
 from ontology import (  # noqa: E402
     CUSTOMER_TYPES, PROBLEM_TYPES, SOLUTION_TYPES, VALUE_TYPES, WILLING_TYPES, TEAM_TYPES,
-    STAGE_FOCUS, STATUS_EMOJI, STATUS_ORDER, LIST_GROUPS, RELATIONS, FICTIONAL_MARKERS,
+    STAGE_FOCUS, STATUS_EMOJI, STATUS_ORDER, LIST_GROUPS, RELATIONS, is_fictional_activity,
     STAGE_NAMES, STAGE_ORDER, IMPORTANCE_FOCUS, IMPORTANCE_OTHER, HIGH_CONFIDENCE_MIN,
 )
 
@@ -51,9 +51,9 @@ def importance(fm, stage) -> int:
 
 
 def fictional_acts(project) -> list:
-    """本文に架空/シミュレーションマーカーを含む ACT の stem を並べる。"""
+    """架空/シミュレーションデータ由来の ACT の stem を並べる（ontology.is_fictional_activity）。"""
     return sorted(s for s in project.records if "-ACT-" in s
-                  and any(m in project.records[s][2] for m in FICTIONAL_MARKERS))
+                  and is_fictional_activity(project.records[s][1], project.records[s][2]))
 
 
 def next_to_verify(hyps, stage) -> list:
