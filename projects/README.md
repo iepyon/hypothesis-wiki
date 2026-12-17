@@ -23,18 +23,18 @@ projects/
 
 - ファイル名＝ID で、**プロジェクト接頭辞つき**（例 `SELF-H-001.md`、`SELF-ACT-001.md`）。
 - Obsidian のwikilinkはファイル名がvault全体で一意でないと解決しないため、接頭辞で衝突を防ぐ。
-- 採番は**種別×プロジェクトごと**の既存最大+1（プロジェクトごとに `-H-001` から始まる）。ID再利用禁止。
+- 採番は**種別×プロジェクトごと**の既存最大+1（プロジェクトごとに `-H-001` から始まる）。ID再利用禁止。`tools/new_record.py` が採番する（取り下げで log にだけ残った番号も使用済みとして数える）。
 
 ## 新しいプロジェクトの作り方
 
 **推奨: `/new-project` スキル**を使う。`templates/project/` の雛形から `projects/<slug>/`
 （`sources/` と空の `wiki/` 一式）を作り、`projects/current.md` を切り替えるところまで行う。
 
-手動で作る場合:
+スキルを使わない場合も手でコピーせず、同じ処理をするツールを使う:
 
-1. `templates/project/` を `projects/<slug>/` にコピーする（`cp -r templates/project/. projects/<slug>/`）。`sources/`（README付き）と `wiki/{hypotheses,activities,decisions,views}`＋`index.md`・`log.md`・`stage.md` が揃う。
-2. `wiki/stage.md` の `updated:` とステージ履歴の `YYYY-MM-DD` を今日の日付にする。
-3. 接頭辞（大文字・他プロジェクトと重複しない）を決め、`projects/current.md` の一覧に追記して `current-project` を切り替える。
+```bash
+python3 tools/new_project.py <slug> <PREFIX> "<説明>"   # 雛形の複製・日付・一覧登録・current-project 切替
+```
 
 ## 現在のプロジェクト
 

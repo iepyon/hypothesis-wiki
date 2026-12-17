@@ -25,7 +25,8 @@ def load() -> dict:
 class Relation:
     """関係型1件。domain→range・cardinality・inverse を保持する。"""
     __slots__ = ("name", "field", "domain", "range", "domain_subtypes", "range_subtypes",
-                 "cardinality", "inverse", "must_wikilink", "label", "inverse_label", "description")
+                 "cardinality", "inverse", "must_wikilink", "label", "inverse_label", "description",
+                 "body_section", "body_line")
 
     def __init__(self, d: dict):
         self.name = d["name"]
@@ -40,6 +41,8 @@ class Relation:
         self.label = d.get("label", self.name)
         self.inverse_label = d.get("inverse-label", self.inverse)
         self.description = d.get("description", "")
+        self.body_section = d.get("body-section", "")   # H: 本文 wikilink を置く節
+        self.body_line = d.get("body-line", "")         # ACT/DEC: 本文 wikilink を並べる行の書き出し
 
     @property
     def is_single(self) -> bool:
@@ -58,6 +61,8 @@ def _h_role(role: str) -> set:
 H_TYPES = set(_subtype_names("H"))
 ACT_TYPES = set(_subtype_names("ACT"))
 DEC_TYPES = set(_subtype_names("DEC"))
+ACT_OUTCOMES = list(load()["entities"]["ACT"].get("outcomes", []))   # 空=未実施
+LOG_TYPES = list(load()["log"]["types"])
 
 # エンティティ種別 → dir / id-infix
 ENTITY_INFIXES = list(load()["entities"].keys())           # ["H", "ACT", "DEC"]
@@ -84,6 +89,7 @@ STAGE_FOCUS = {stage: set(types) for stage, types in _SM["stage-focus"].items()}
 _IW = _SM.get("importance-weights", {})
 IMPORTANCE_FOCUS = _IW.get("focus", 8)      # 重点タイプの重要度
 IMPORTANCE_OTHER = _IW.get("other", 4)      # 非重点タイプの重要度
+HIGH_CONFIDENCE_MIN = _SM.get("assumption-map", {}).get("high-confidence-min", 7)
 
 _STATUS_LIST = _SM["statuses"]
 STATUSES = {s["name"] for s in _STATUS_LIST}
@@ -121,6 +127,7 @@ def _selfcheck() -> int:
     assert STATUS_ORDER and set(STATUS_ORDER) == STATUSES, "status 定義の不整合"
     assert STAGE_FOCUS.keys() == STAGES, "stage-focus と stages が不一致"
     assert len(LIST_GROUPS) == len(H_TYPES), "LIST_GROUPS の件数不一致"
+    assert ACT_TYPES <= set(LOG_TYPES), "log.types に ACT の type が揃っていない"
     for r in RELATIONS:
         assert r.domain in ENTITY_INFIXES and r.range in ENTITY_INFIXES, f"{r.name} の domain/range 不正"
         assert r.cardinality in ("one", "many"), f"{r.name} の cardinality 不正"

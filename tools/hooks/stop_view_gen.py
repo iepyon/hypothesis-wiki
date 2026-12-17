@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Stop フック: 現在プロジェクトのレコードが機械ビューより新しければ再生成する。
+あわせて wiki/index.md の生成ブロック（gen_views.py index）も毎回最新化する（差分が無ければ書かない）。
 
 gen_views は決定論・ゼロトークンなので、ターン終了時に `Project` を1回だけ構築して
 全ビュー（board/list）をインプロセス生成する（サブプロセスを分けず全レコードの再読込を避ける）。
@@ -45,6 +46,12 @@ def main() -> int:
     log = wiki / "log.md"
     if log.exists():
         records.append(log)
+
+    try:
+        from wikiops import refresh_index  # noqa: E402
+        refresh_index(root)   # 手でレコードを直した場合も index の表を追従させる
+    except Exception as e:  # 失敗でターンを止めない（stop_lint の index-sync が報告する）
+        print(f"index 再生成 失敗: {e}", file=sys.stderr)
 
     views_dir = wiki / "views"
     existing = [views_dir / fname for fname, _ in VIEWS.values() if (views_dir / fname).exists()]

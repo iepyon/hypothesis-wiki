@@ -5,6 +5,8 @@
 曖昧なアイデアを反証可能な仮説にし、インタビューやプロトタイプで検証し、学びと意思決定を
 「後から歴史を追える記録」として積み上げる。不変ルールは規約（CLAUDE.md）に書くだけでなく、
 決定論 lint（`tools/hwlint.py`）とフック（git pre-commit＋Claude Code フック）が機械的に守らせる。
+採番・確信度の更新・log/index の記入など「決まった値をどこにどう書くか」は書き込みツール（`tools/new_record.py`・`tools/apply_update.py` ほか）が引き受け、
+LLM は仮説文・確信度の提案・学びといった判断に集中する。
 
 ## これは何か（目的）
 
@@ -165,7 +167,7 @@ hypothesis-wiki/
 ├── .claude/skills/         # AgentSkills 10つ（new-project/desk-research/formulate/plan/prototype/ingest/view/decide/chabudai/lint・共有）
 ├── .claude/settings.json   # Claude Codeフック（sourcesガード・Stop時lint/view再生成・hooksPath自動設定）
 ├── .githooks/              # git pre-commitフック（有効化: git config core.hooksPath .githooks）
-├── tools/                  # オントロジーローダ（ontology.py）・決定論lint（hwlint.py）・ビュー生成（gen_views.py）・ontology.md生成（gen_ontology_doc.py）・テストカード不変チェック・フック実体
+├── tools/                  # オントロジーローダ（ontology.py）・決定論lint（hwlint.py）・ビュー/index生成（gen_views.py）・ontology.md生成（gen_ontology_doc.py）・書き込みツール（new_record/apply_update/append_log/sync_relations/new_project/next_id・共有部品 wikiops）・読み出し（query.py）・テストカード不変チェック・フック実体
 ├── tests/                  # 上記ツールのunittest
 ├── templates/              # 雛形（hypothesis/activity/decision/interview-script/prototype-lp.html/prototype-mockup.html/project・共有）
 ├── playbooks/              # ステージプレイブック（cpf/fpf/psf/spf/pmf）＋インタビュー心得（interviewing・共有）

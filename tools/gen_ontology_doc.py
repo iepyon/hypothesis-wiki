@@ -77,7 +77,17 @@ def build() -> str:
           f"（本文マーカー: {'・'.join(ontology.FICTIONAL_MARKERS)}）",
           "- 証拠の階梯（弱→強）: " + " ＜ ".join(f"〈{t}〉" for t in ontology.EVIDENCE_LADDER),
           "- 階梯外の補助タグ: " + "・".join(f"〈{t}〉" for t in ontology.EVIDENCE_AUX),
+          f"- アサンプションマッピング: 確信度 **{ontology.HIGH_CONFIDENCE_MIN}** 以上を「証拠あり（高）」、"
+          f"重要度 **{ontology.IMPORTANCE_FOCUS}** 以上を「重要（高）」とする",
           ""]
+
+    L += ["### 活動の判定（ACT `outcome`）", "",
+          "・".join(ontology.ACT_OUTCOMES) + "（空＝未実施）", ""]
+
+    L += ["## 活動ログ（`wiki/log.md`）", "",
+          "形式: `## [YYYY-MM-DD] <type> | <ID> <要約> → <影響仮説と確信度変化>`。"
+          "追記は `tools/append_log.py`（または更新系ツールが自動で）行う。", "",
+          "type: " + "・".join(f"`{t}`" for t in ontology.LOG_TYPES), ""]
     return "\n".join(L)
 
 

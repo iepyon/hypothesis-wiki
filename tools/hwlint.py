@@ -17,7 +17,7 @@ from ontology import (  # noqa: E402
     STATUSES, STAGES, H_TYPES, ACT_TYPES, DEC_TYPES, ID_RE,
     CONFIDENCE_MIN, CONFIDENCE_MAX, FICTIONAL_CAP, FICTIONAL_MARKERS,
     EVIDENCE_TAGS, EVIDENCE_LADDER, EVIDENCE_RANK, EVIDENCE_FLOOR,
-    STATUS_BOUNDS, RELATIONS,
+    STATUS_BOUNDS, RELATIONS, ACT_OUTCOMES,
 )
 
 
@@ -153,6 +153,9 @@ def check_vocabulary(project) -> list:
                     f"importance '{imp}' は auto か {CONFIDENCE_MIN}-{CONFIDENCE_MAX}"))
         if "-ACT-" in stem and fm.get("type") not in ACT_TYPES:
             problems.append(Problem("error", stem, "vocab", f"type '{fm.get('type')}' は規約外"))
+        if "-ACT-" in stem and fm.get("outcome", "") and fm.get("outcome") not in ACT_OUTCOMES:
+            problems.append(Problem("error", stem, "vocab",
+                f"outcome '{fm.get('outcome')}' は規約外（{' / '.join(ACT_OUTCOMES)}、未実施は空）"))
         if "-DEC-" in stem and fm.get("type") not in DEC_TYPES:
             problems.append(Problem("error", stem, "vocab", f"type '{fm.get('type')}' は規約外"))
         if ("-H-" in stem or "-ACT-" in stem) and fm.get("stage") not in STAGES:
@@ -285,7 +288,31 @@ def check_wikilinks(project) -> list:
     return problems
 
 
-INDEX_ROW_RE = re.compile(r"^\|\s*\[\[([A-Z0-9]+-H-\d+)\]\]\s*\|[^|]*\|\s*(\d+)\s*\|\s*([^|]+?)\s*\|")
+MDLINK_RE = re.compile(r"\[[^\]\n]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+
+
+def check_relative_links(project) -> list:
+    """相対mdリンク（schema層・ファイルへの参照）のリンク先が実在する。
+
+    `../` の深さは参照元の位置で変わる（wiki/ 直下は ../../../、wiki/<種別>/ 配下は ../../../../）。
+    深さを誤るとリンク切れになるので、レコード・wiki 直下・views のリンクを実在確認する。
+    URL・ページ内アンカー・HTMLコメント内の例示は対象外。"""
+    problems = []
+    files = [p for p, _, _ in project.records.values()]
+    files += sorted(project.wiki.glob("*.md")) + sorted((project.wiki / "views").glob("*.md"))
+    for path in files:
+        text = strip_comments(path.read_text(encoding="utf-8"))
+        # インラインコード内の例示（`[x](y)`）は除く
+        text = re.sub(r"`[^`\n]*`", "", text)
+        for target in MDLINK_RE.findall(text):
+            if re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I) or target.startswith("#"):
+                continue
+            rel = target.split("#", 1)[0]
+            if rel and not (path.parent / rel).exists():
+                where = path.stem if path.stem in project.records else str(path.relative_to(project.root))
+                problems.append(Problem("error", where, "relative-link",
+                    f"相対リンク ({target}) のリンク先が無い（../ の深さを参照元の位置で確認する）"))
+    return problems
 
 
 def check_id_sequence(project) -> list:
@@ -309,6 +336,13 @@ def check_id_sequence(project) -> list:
             if not any(mid in line and "取り下げ" in line for line in log_lines):
                 problems.append(Problem("warning", mid, "id-seq",
                                         "欠番だが log.md に取り下げ記録が見当たらない"))
+    # 取り下げ済みIDが再び使われていないか（最大番号を取り下げた後に「既存最大+1」で数えると再利用される）
+    withdrawn = re.compile(rf"\|\s*({re.escape(prefix)}-(?:H|ACT|DEC)-\d+)\s+取り下げ")
+    for line in log_lines:
+        m = withdrawn.search(line)
+        if m and m.group(1) in project.records:
+            problems.append(Problem("error", m.group(1), "id-seq",
+                                    "log.md で取り下げ済みのIDが再利用されている（tools/next_id.py で採番する）"))
     return problems
 
 
@@ -334,25 +368,10 @@ def check_log_sync(project) -> list:
 
 
 def check_index_sync(project) -> list:
-    """index.md の確信度・ステータスがレコード本体と一致する（lint 項目5の機械部分）。"""
-    problems = []
-    index_path = project.wiki / "index.md"
-    if not index_path.exists():
-        return [Problem("warning", "index.md", "index-sync", "index.md が無い")]
-    for line in index_path.read_text(encoding="utf-8").splitlines():
-        m = INDEX_ROW_RE.match(line.strip())
-        if not m:
-            continue
-        rid, conf, status = m.group(1), m.group(2), m.group(3)
-        if rid not in project.records:
-            problems.append(Problem("error", "index.md", "index-sync", f"[[{rid}]] のレコードが存在しない"))
-            continue
-        fm = project.records[rid][1]
-        if fm.get("confidence") != conf or fm.get("status") != status:
-            problems.append(Problem("error", "index.md", "index-sync",
-                f"[[{rid}]] index表（確信度{conf}/{status}）とレコード"
-                f"（確信度{fm.get('confidence')}/{fm.get('status')}）が不一致"))
-    return problems
+    """index.md の表は gen_views.py index の生成ブロック。レコードと食い違えば古い（再生成漏れ）。"""
+    from gen_views import index_block_problem   # gen_views は hwlint を import するので遅延 import
+    found = index_block_problem(project)
+    return [Problem(found[0], "index.md", "index-sync", found[1])] if found else []
 
 
 def check_fictional_cap(project) -> list:
@@ -497,7 +516,7 @@ CHECKS = [check_id_matches_filename, check_vocabulary, check_history_consistency
           check_frontmatter_refs, check_wikilinks, check_relation_wikilinks,
           check_id_sequence, check_log_sync, check_index_sync, check_fictional_cap,
           check_evidence_tags, check_status_confidence, check_evidence_floor,
-          check_dec_based_on, check_relation_cycles]
+          check_dec_based_on, check_relation_cycles, check_relative_links]
 
 
 def lint_project(root: Path) -> list:
