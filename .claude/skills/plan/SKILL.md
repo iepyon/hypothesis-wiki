@@ -23,7 +23,7 @@ description: 次に検証すべき仮説を抽出し、検証のテストカー�
    - **interview/demo 系はスクリプト草稿も併せて作る** — まず `AskUserQuestion` で**目的モード（反証型／発見型／ハイブリッド）を選ぶ**（心得の正典は `playbooks/interviewing.md`）。`templates/interview-script.md` を基に、対象仮説を差し込んだ現場用スクリプト草稿を `wiki/activities/<PREFIX>-ACT-NNN-script.md` として作成し、ACT本文から参照する。
      - **反証型**: 対象仮説それぞれに**反証質問（何が観測されれば反証か）を必ず含め**、支持と反証を対で聞く。反証条件はテストカードの成功基準に事前登録する。
      - **発見型**: **すでに確証済みの前提・行動仮説・課題仮説にとらわれず**視野を広げる。既存仮説は相手に語らず伏せ、自発言及だけを listen-for として記録する。
-     - 共通: The Mom Test の鉄則（過去の事実を聞く／ソリューションを見せない／誘導しない）と、対象者ごとの〈自認〉〈実コスト〉○×記録シートを含める（実例: `projects/ai-reskilling/wiki/activities/AIRE-ACT-003-script.md`＝反証型・`AIRE-ACT-002-script.md`＝発見型）。
+     - 共通: The Mom Test の鉄則（過去の事実を聞く／ソリューションを見せない／誘導しない）と、対象者ごとの〈自認〉〈実コスト〉○×記録シートを含める。
 
 6. **log を更新する** — `wiki/log.md` に追記:
    `## [YYYY-MM-DD] <type> | ACT-NNN テストカード作成（<対象H-NNN>） → 検証計画`
