@@ -21,10 +21,10 @@ description: 曖昧なアイデアや思いつきを、反証可能な仮説レ�
 
 4. **タイプ・初期確信度・ステータスを決める** — タイプは playbook の「形成すべき仮説タイプ」から判定。新規で証拠がなければ確信度は 1-2（勘）、状況証拠があれば 3-4。ステータスは通常 `未検証`。`importance` は原則 `auto`（ステージから自動決定）。**核心となる仮説なら frontmatter `core: true` を立てる**（list で ★ 表示）。
 
-5. **レコードを発番・作成する** — `wiki/hypotheses/` の既存最大番号+1で `H-NNN` を採番（再利用禁止）。`templates/hypothesis.md` に従って作成。frontmatter の `id` は**ファイル名と同じ接頭辞つき**にする（例 ファイル `SELF-H-001.md` なら `id: SELF-H-001`）。**frontmatter `short-title` に list の mermaid 用の短ラベル（8字程度）を書く**（省略時はタイトルを機械切り詰め）。**派生元（ピボット・巻き戻し再出発の系譜）があれば frontmatter `derived-from` に接頭辞つきで1件書き**（cardinality one）、本文「系譜」にも `[[H-NNN]]` を併記する（must-wikilink。frontmatter だけではObsidianグラフに辺が出ない）。**この仮説が因果的に別の仮説を導くなら frontmatter `leads-to` に接頭辞つきで列挙し、本文「系譜」にも wikilink を併記する**（list の mermaid 矢印になる）。**ソリューション仮説なら frontmatter `addresses` に対応する課題仮説を列挙し、本文にも `[[H-NNN]]` を併記する**（relations のフィット表になる）。addresses を決めるときは、`wiki/hypotheses/` の既存**課題仮説**を候補として提示し、どれに対応するかを選ばせる（型宣言 domain=ソリューション仮説・range=課題仮説）。確信度履歴テーブルに初期行を入れる。ディレクトリに `.gitkeep` が残っていれば削除してよい。
+5. **レコードを発番・作成する** — `wiki/hypotheses/` の既存最大番号+1で `<PREFIX>-H-NNN` を採番（再利用禁止）。`templates/hypothesis.md` に従って作成。frontmatter の `id` は**ファイル名と同じ接頭辞つき**にする（例 ファイル `SELF-H-001.md` なら `id: SELF-H-001`）。**frontmatter `short-title` に list の mermaid 用の短ラベル（8字程度）を書く**（省略時はタイトルを機械切り詰め）。**派生元（ピボット・巻き戻し再出発の系譜）があれば frontmatter `derived-from` に接頭辞つきで1件書き**（cardinality one）、本文「系譜」にも `[[<PREFIX>-H-NNN]]` を併記する（must-wikilink。frontmatter だけではObsidianグラフに辺が出ない）。**この仮説が因果的に別の仮説を導くなら frontmatter `leads-to` に接頭辞つきで列挙し、本文「系譜」にも wikilink を併記する**（list の mermaid 矢印になる）。**ソリューション仮説なら frontmatter `addresses` に対応する課題仮説を列挙し、本文にも `[[<PREFIX>-H-NNN]]` を併記する**（relations のフィット表になる）。addresses を決めるときは、`wiki/hypotheses/` の既存**課題仮説**を候補として提示し、どれに対応するかを選ばせる（型宣言 domain=ソリューション仮説・range=課題仮説）。確信度履歴テーブルに初期行を入れる。ディレクトリに `.gitkeep` が残っていれば削除してよい。
 
 6. **index と log を更新する** — `wiki/index.md` の該当タイプ表に1行追加。`wiki/log.md` に追記:
-   `## [YYYY-MM-DD] hypothesis | H-NNN <要約> → 新規作成 確信度N/未検証`
+   `## [YYYY-MM-DD] hypothesis | <PREFIX>-H-NNN <要約> → 新規作成 確信度N/未検証`
 
 7. **セッション終了時の自己点検** — 「状況・行動仮説が最低1件あるか」を確認する。課題仮説ばかりで行動仮説が0件なら、行動（CPF Q3）の深掘りに戻して1本作る。
 
@@ -40,8 +40,8 @@ description: 曖昧なアイデアや思いつきを、反証可能な仮説レ�
 
 - **反証との区別**: 起票直後・検証活動（ACT）に未紐づけの取り下げは**反証ではない**（証拠で崩れたわけではない、単なる撤回）。検証活動に紐づいて否定された場合は取り下げでなく `/ingest` の**反証**（status `反証`）で扱う。
 - **手順**:
-  1. 対象レコード `wiki/hypotheses/H-NNN.md` を削除する。
-  2. `wiki/log.md` に追記: `## [YYYY-MM-DD] hypothesis | H-NNN 取り下げ（ユーザー判断） → レコード削除。反証ではない。ID H-NNN は欠番として再利用しない`
+  1. 対象レコード `wiki/hypotheses/<PREFIX>-H-NNN.md` を削除する。
+  2. `wiki/log.md` に追記: `## [YYYY-MM-DD] hypothesis | <PREFIX>-H-NNN 取り下げ（ユーザー判断） → レコード削除。反証ではない。ID <PREFIX>-H-NNN は欠番として再利用しない`
   3. **IDは欠番として残し、再利用しない**（不変ルール5）。詰め直し（リナンバリング）はしない。
-  4. 他レコード本文の被リンク `[[H-NNN]]` を洗い出し（`grep`）、残る仮説へ繋ぎ直すか記述を修正する（リンク切れを残さない）。
+  4. 他レコード本文の被リンク `[[<PREFIX>-H-NNN]]` を洗い出し（`grep`）、残る仮説へ繋ぎ直すか記述を修正する（リンク切れを残さない）。
   5. `index.md` の該当行を削除。生成ビューは `/view` で再生成する。

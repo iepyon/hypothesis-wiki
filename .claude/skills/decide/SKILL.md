@@ -17,18 +17,18 @@ description: ステージ移行・ピボット・撤退・巻き戻しなどの�
 
 3. **確信度スナップショットを作る** — 判断時点の全重要仮説の確信度・ステータス・重要度を記録する（後から歴史を辿れるように）。
 
-4. **選択肢を比較する** — 取りうる選択肢を並べ、根拠となる活動 `[[ACT-NNN]]` を挙げて選択理由を書く。
+4. **選択肢を比較する** — 取りうる選択肢を並べ、根拠となる活動 `[[<PREFIX>-ACT-NNN]]` を挙げて選択理由を書く。
 
-5. **DEC レコードを作る** — `wiki/decisions/` の既存最大+1で `DEC-NNN` を採番、`templates/decision.md` で作成。frontmatter の `id` は**ファイル名と同じ接頭辞つき**にする（例 `id: SELF-DEC-001`）。**frontmatter `based-on` に根拠となった活動を接頭辞つきで列挙し**（must-wikilink）、本文にも根拠 `[[ACT-NNN]]` と影響を受ける `[[H-NNN]]` を必ず wikilink で書く（`based-on` 空の DEC は hwlint が `dec-based-on` で警告する）。**巻き戻しポイント**（誤りのシグナルと戻り先の仮説状態・問い）と **`## 次の一手`**（前を向いて次に何を検証・実行するか＝戦略的現在地。board の「現在地」に最新DECのここが射影される）を必ず明記する。ディレクトリに `.gitkeep` が残っていれば削除してよい。
+5. **DEC レコードを作る** — `wiki/decisions/` の既存最大+1で `<PREFIX>-DEC-NNN` を採番、`templates/decision.md` で作成。frontmatter の `id` は**ファイル名と同じ接頭辞つき**にする（例 `id: SELF-DEC-001`）。**frontmatter `based-on` に根拠となった活動を接頭辞つきで列挙し**（must-wikilink）、本文にも根拠 `[[<PREFIX>-ACT-NNN]]` と影響を受ける `[[<PREFIX>-H-NNN]]` を必ず wikilink で書く（`based-on` 空の DEC は hwlint が `dec-based-on` で警告する）。**巻き戻しポイント**（誤りのシグナルと戻り先の仮説状態・問い）と **`## 次の一手`**（前を向いて次に何を検証・実行するか＝戦略的現在地。board の「現在地」に最新DECのここが射影される）を必ず明記する。ディレクトリに `.gitkeep` が残っていれば削除してよい。
 
-   - **pivot / rollback で新しい仮説を派生させる場合** — その新仮説の frontmatter `derived-from` に巻き戻し元・派生元の `H-NNN` を接頭辞つきで書き（cardinality one）、本文「系譜」にも `[[H-NNN]]` を併記する（`/formulate` の手順5と同じ。派生の系譜が切れると list/relations の派生グラフに辺が出ない）。
+   - **pivot / rollback で新しい仮説を派生させる場合** — その新仮説の frontmatter `derived-from` に巻き戻し元・派生元の `<PREFIX>-H-NNN` を接頭辞つきで書き（cardinality one）、本文「系譜」にも `[[<PREFIX>-H-NNN]]` を併記する（`/formulate` の手順5と同じ。派生の系譜が切れると list/relations の派生グラフに辺が出ない）。
 
-6. **stage-transition なら stage.md を更新する** — `current-stage` と `updated` を書き換え、ステージ履歴テーブルに1行追加（意思決定列に DEC-NNN）。
+6. **stage-transition なら stage.md を更新する** — `current-stage` と `updated` を書き換え、ステージ履歴テーブルに1行追加（意思決定列に <PREFIX>-DEC-NNN）。
 
 7. **rollback の手順** — `rollback` のときは、戻り先の過去 DEC の「巻き戻しポイント」を読み、そこに記された仮説状態・問いへ復元する手順を提示する。復元により確信度・ステータスを戻す場合も、この DEC に紐づけて履歴テーブルに追記する。
 
-8. **index と log を更新する** — `wiki/index.md` の「意思決定」節に1行追加する（ID・日付・タイプ・要約・根拠ACT を `[[DEC-NNN]]`・`[[ACT-NNN]]` で記述）。**これは全 DEC タイプ共通の必須手順**で、stage-transition 以外（persevere/pivot/kill/rollback）も必ずここから被参照させ、孤立レコードにしない。あわせて `wiki/log.md` に追記:
-   `## [YYYY-MM-DD] decision | DEC-NNN <要約> → <影響仮説・ステージ変化>`
+8. **index と log を更新する** — `wiki/index.md` の「意思決定」節に1行追加する（ID・日付・タイプ・要約・根拠ACT を `[[<PREFIX>-DEC-NNN]]`・`[[<PREFIX>-ACT-NNN]]` で記述）。**これは全 DEC タイプ共通の必須手順**で、stage-transition 以外（persevere/pivot/kill/rollback）も必ずここから被参照させ、孤立レコードにしない。あわせて `wiki/log.md` に追記:
+   `## [YYYY-MM-DD] decision | <PREFIX>-DEC-NNN <要約> → <影響仮説・ステージ変化>`
 
 ## 守ること
 

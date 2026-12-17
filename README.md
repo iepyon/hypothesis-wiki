@@ -26,7 +26,7 @@ AIが「規律あるWikiの保守者」として運用する。
 
 ### なぜこのキットか（競合の中での立ち位置）
 
-2ラウンドの競合調査（[docs/competitive-analysis.md](docs/competitive-analysis.md)）では、
+2ラウンドの競合調査では、
 ①プレーンテキスト/Git/Obsidian の LLM-wiki、②CPF→PMF のステージゲート、③証拠に強制紐づけされる
 単一の1〜10確信度——の三点を同時に満たす既存プロダクトは確認できなかった。
 
@@ -148,7 +148,7 @@ Claude Code でこのリポジトリを開き、スキルを呼ぶ。新しい�
   このキットの狙いを自ら実演した形になっている。
 
 `/view` が生成した俯瞰は `projects/self/wiki/views/`（`board.md`・`hypotheses-list.md`）にある。
-運用で得た改善は `docs/skill-improvements.md`（SI-NNN）に蓄積し、スキル定義へ反映している。
+運用で得た改善は `projects/self/skill-improvements.md`（SI-NNN）に蓄積し、スキル定義へ反映している。
 
 > ⚠️ self は**架空データによるデモ**。新しい案件で使うときは下記「新しいプロジェクトの追加」で、実データに置き換えること。
 
@@ -161,6 +161,7 @@ hypothesis-wiki/
 ├── CLAUDE.md               # スキーマ層（規約・レコードスキーマ・ワークフロー）
 ├── AGENTS.md               # 非Claudeエージェント向けの入口（正典はCLAUDE.md）
 ├── README.md               # このファイル（目的・使い方）
+├── LICENSE
 ├── .claude/skills/         # AgentSkills 10つ（new-project/desk-research/formulate/plan/prototype/ingest/view/decide/chabudai/lint・共有）
 ├── .claude/settings.json   # Claude Codeフック（sourcesガード・Stop時lint/view再生成・hooksPath自動設定）
 ├── .githooks/              # git pre-commitフック（有効化: git config core.hooksPath .githooks）
@@ -169,14 +170,13 @@ hypothesis-wiki/
 ├── templates/              # 雛形（hypothesis/activity/decision/interview-script/prototype-lp.html/prototype-mockup.html/project・共有）
 ├── playbooks/              # ステージプレイブック（cpf/fpf/psf/spf/pmf）＋インタビュー心得（interviewing・共有）
 ├── docs/
-│   ├── skill-improvements.md        # スキル改善バックログ（SI-NNN）
-│   ├── ontology-improvements.md     # オントロジー改善バックログ
-│   ├── competitive-analysis.md      # 競合調査メモ
-│   └── superpowers/{specs,plans}/   # 設計・計画ドキュメント
+│   ├── README.md
+│   └── blog/               # 紹介記事（introducing-hypothesis-wiki.md・画像・動画）
 └── projects/               # 案件単位の仮説検証（各案件が sources と wiki を持つ）
+    ├── README.md           # 案件単位の運用説明
     ├── current.md          # 現在アクティブな案件（slug）を指すポインタ
     └── <slug>/             # 例: self（このツール自体のドッグフーディング。接頭辞 SELF）
-        ├── sources/        # 生データ（読み取り専用）
+        ├── sources/        # 生データ（既存は改変しない・新規追加は可）
         └── wiki/
             ├── hypotheses/<PREFIX>-H-NNN.md
             ├── activities/<PREFIX>-ACT-NNN.md          # ＋ <PREFIX>-ACT-NNN-script.md（インタビュー台本）

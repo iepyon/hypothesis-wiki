@@ -27,9 +27,9 @@ hwlint が機械的に担う部分（下記チェック項目のうち **1 の�
 
 `wiki/` 全体を走査し、以下を検出する。
 
-1. **証拠リンクのない「検証済み」** — status が `検証済み` なのに、確信度履歴テーブルに `[[ACT-NNN]]` の裏付けがない仮説。
+1. **証拠リンクのない「検証済み」** — status が `検証済み` なのに、確信度履歴テーブルに `[[<PREFIX>-ACT-NNN]]` の裏付けがない仮説。
 2. **孤立レコード** — どこからも wikilink で参照されていない仮説／活動／意思決定。ACT が対象仮説にリンクしていない、DEC が根拠 ACT にリンクしていない等。
-   - **DEC の判定**: 意思決定レコードは、(a) 根拠 ACT への外向きリンク `[[ACT-NNN]]` を持ち、かつ (b) `wiki/index.md` の「意思決定」節（または stage-transition なら `stage.md` 履歴）から参照されていれば**孤立扱いしない**。仮説からの内向き参照は必須にしない（persevere/pivot/kill/rollback も index 節で被参照されていれば正常）。index 節にも stage.md にも載っていない DEC のみ孤立として報告する。なお **frontmatter `based-on` の欠落は hwlint が `dec-based-on`（warning）で機械検出する**ので、LLM は本文リンク・index 被参照の文脈判断に集中する。
+   - **DEC の判定**: 意思決定レコードは、(a) 根拠 ACT への外向きリンク `[[<PREFIX>-ACT-NNN]]` を持ち、かつ (b) `wiki/index.md` の「意思決定」節（または stage-transition なら `stage.md` 履歴）から参照されていれば**孤立扱いしない**。仮説からの内向き参照は必須にしない（persevere/pivot/kill/rollback も index 節で被参照されていれば正常）。index 節にも stage.md にも載っていない DEC のみ孤立として報告する。なお **frontmatter `based-on` の欠落は hwlint が `dec-based-on`（warning）で機械検出する**ので、LLM は本文リンク・index 被参照の文脈判断に集中する。
 3. **矛盾する仮説** — 同じ対象について反対の主張を持つ仮説が両方「検証済み」になっている等。
 4. **長期放置の「検証中」** — status が `検証中` のまま一定期間（目安 30日、`wiki/log.md` の最終更新日から判断）動いていない仮説。
 5. **index / log の不整合** — `wiki/index.md` の確信度・ステータスが仮説レコード本体と食い違う。log に記録のない確信度変更がある。

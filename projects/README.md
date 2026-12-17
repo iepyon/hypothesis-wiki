@@ -8,7 +8,7 @@ Wiki（`wiki/`）を1フォルダに持つ。スキーマ層（`ontology.yaml`�
 projects/
 ├── current.md            # 現在アクティブなプロジェクト（slug）を指すポインタ
 ├── <slug>/
-│   ├── sources/          # このプロジェクトの生データ（不変層・AIは読むだけ）
+│   ├── sources/          # このプロジェクトの生データ（不変層・既存は改変しない／新規追加は可）
 │   └── wiki/
 │       ├── hypotheses/<PREFIX>-H-NNN.md
 │       ├── activities/<PREFIX>-ACT-NNN.md（＋ <PREFIX>-ACT-NNN-script.md）
