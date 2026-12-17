@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""仮説検証Wiki のビュー機械生成（board / list）。
+"""仮説検証Wiki のビュー機械生成（board / list / relations）と index.md の表ブロック生成（index）。
 
 レコード（SSoT）からビューを決定論的に生成する。/view（LLM）と違い推論・要約・因果の
 キュレーションは行わず、frontmatter・固定見出し・リンクの射影/逐語転記だけで組む。
@@ -25,8 +25,8 @@ from hwlint import Project, parse_id_array, strip_comments, entity_of  # noqa: E
 # 型・関係・状態機械の定義は ontology.yaml が唯一の正本（ここに再定義しない）。
 from ontology import (  # noqa: E402
     CUSTOMER_TYPES, PROBLEM_TYPES, SOLUTION_TYPES, VALUE_TYPES, WILLING_TYPES, TEAM_TYPES,
-    STAGE_FOCUS, STATUS_EMOJI, STATUS_ORDER, LIST_GROUPS, RELATIONS, FICTIONAL_MARKERS,
-    STAGE_NAMES, STAGE_ORDER, IMPORTANCE_FOCUS, IMPORTANCE_OTHER,
+    STAGE_FOCUS, STATUS_EMOJI, STATUS_ORDER, LIST_GROUPS, RELATIONS, is_fictional_activity,
+    STAGE_NAMES, STAGE_ORDER, IMPORTANCE_FOCUS, IMPORTANCE_OTHER, HIGH_CONFIDENCE_MIN,
 )
 
 
@@ -51,15 +51,17 @@ def importance(fm, stage) -> int:
 
 
 def fictional_acts(project) -> list:
-    """本文に架空/シミュレーションマーカーを含む ACT の stem を並べる。"""
+    """架空/シミュレーションデータ由来の ACT の stem を並べる（ontology.is_fictional_activity）。"""
     return sorted(s for s in project.records if "-ACT-" in s
-                  and any(m in project.records[s][2] for m in FICTIONAL_MARKERS))
+                  and is_fictional_activity(project.records[s][1], project.records[s][2]))
 
 
 def next_to_verify(hyps, stage) -> list:
-    """アサンプションマッピング「重要×証拠なし」象限＝重要度8 × 確信度低 × 未検証/検証中。"""
+    """アサンプションマッピング「重要×証拠なし」象限＝重要度8 × 確信度低（high-confidence-min 未満）
+    × 未検証/検証中。tools/query.py next の候補（★）と同じ定義。"""
     nxt = [(s, fm) for s, fm, *_ in hyps
-           if importance(fm, stage) >= IMPORTANCE_FOCUS and fm.get("status") in {"未検証", "検証中"}]
+           if importance(fm, stage) >= IMPORTANCE_FOCUS and fm.get("status") in {"未検証", "検証中"}
+           and int(fm.get("confidence", "0") or 0) < HIGH_CONFIDENCE_MIN]
     return sorted(nxt, key=lambda x: (int(x[1].get("confidence", "0") or 0), x[0]))
 
 
@@ -548,6 +550,76 @@ def gen_relations(project):
     return "\n".join(L)
 
 
+# ---- index（wiki/index.md の表ブロック） ----
+# index.md は人間の注記（⚠️ 等）を含むため全体は生成しない。マーカーで囲んだ表ブロックだけを
+# frontmatter から生成して差し替える（ブロック外は手書きのまま残る）。
+
+INDEX_BEGIN = ("<!-- BEGIN 生成: gen_views.py index（このブロック内は手編集禁止。"
+               "レコードの frontmatter から再生成される） -->")
+INDEX_END = "<!-- END 生成: gen_views.py index -->"
+INDEX_BLOCK_RE = re.compile(r"<!-- BEGIN 生成: gen_views\.py index[^>]*-->.*?<!-- END 生成: gen_views\.py index -->",
+                            re.DOTALL)
+EMPTY_ROW = "| — | （まだない） | — | — | — |"
+
+
+def gen_index_block(project) -> str:
+    """仮説（タイプ別・確信度降順）と意思決定（日付順）の表。日付を含めない＝内容が同じなら差分ゼロ。"""
+    hyps = list(project.hyp_records())
+    L = [INDEX_BEGIN, "", "★=核心仮説（`core: true`）。各表は確信度の高い順。", ""]
+    for _, heading, _, types in LIST_GROUPS:
+        members = sorted(((s, fm) for s, fm, _, _ in hyps if fm.get("type") in types),
+                         key=lambda x: (-int(x[1].get("confidence", "0") or 0), x[0]))
+        L += [f"## {heading}", "", "| ID | タイトル | 確信度 | ステータス | ステージ |", "|---|---|---|---|---|"]
+        for s, fm in members:
+            L.append(f"| [[{s}]]{'★' if is_core(fm) else ''} | {fm.get('title', '')} | {fm.get('confidence', '')} | "
+                     f"{fm.get('status', '')} | {fm.get('stage', '')} |")
+        if not members:
+            L.append(EMPTY_ROW)
+        L.append("")
+    decs = sorted((s for s in project.records if "-DEC-" in s),
+                  key=lambda s: (project.records[s][1].get("date", ""), s))
+    L += ["## 意思決定", "",
+          "全 DEC レコードをここから被参照する（stage-transition 以外の persevere/pivot/kill/rollback も載せ、孤立させない）。",
+          "", "| ID | 日付 | タイプ | 要約 | 根拠 |", "|---|---|---|---|---|"]
+    for s in decs:
+        fm = project.records[s][1]
+        basis = " ".join(f"[[{a}]]" for a in parse_id_array(fm.get("based-on", ""))) or "—"
+        L.append(f"| [[{s}]] | {fm.get('date', '')} | {fm.get('type', '')} | {fm.get('title', '')} | {basis} |")
+    if not decs:
+        L.append("| — | — | — | （まだない） | — |")
+    L += ["", INDEX_END]
+    return "\n".join(L)
+
+
+def index_block_problem(project):
+    """index.md の生成ブロックが最新なら None、そうでなければ (level, 理由)。
+    ファイルやマーカーが無いのは移行前の扱いで warning、内容の食い違いは error。"""
+    path = project.wiki / "index.md"
+    if not path.exists():
+        return ("warning", "index.md が無い")
+    m = INDEX_BLOCK_RE.search(path.read_text(encoding="utf-8"))
+    if not m:
+        return ("warning", "index.md に生成ブロック（BEGIN/END 生成: gen_views.py index）が無い。"
+                "表の位置にマーカー2行を置き python3 tools/gen_views.py index で生成する")
+    if m.group(0) != gen_index_block(project):
+        return ("error", "index.md の生成ブロックがレコードと食い違う（python3 tools/gen_views.py index で再生成する）")
+    return None
+
+
+def write_index(project) -> bool:
+    """index.md の生成ブロックを差し替える。変化があれば True。マーカーが無ければ SystemExit。"""
+    path = project.wiki / "index.md"
+    text = path.read_text(encoding="utf-8")
+    if not INDEX_BLOCK_RE.search(text):
+        raise SystemExit(f"{path}: 生成ブロックのマーカーが無い。表の位置に次の2行を置いてから再実行する:\n"
+                         f"{INDEX_BEGIN}\n{INDEX_END}")
+    new = INDEX_BLOCK_RE.sub(lambda _: gen_index_block(project), text, count=1)
+    if new != text:
+        path.write_text(new, encoding="utf-8")
+        return True
+    return False
+
+
 VIEWS = {
     "board": ("board.md", gen_board),
     "list": ("hypotheses-list.md", gen_list),
@@ -564,8 +636,9 @@ def resolve_slug(repo: Path, project):
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="仮説検証Wiki のビュー機械生成（board / list）")
-    ap.add_argument("view", choices=list(VIEWS))
+    ap = argparse.ArgumentParser(description="仮説検証Wiki のビュー機械生成（board / list / relations / index）")
+    ap.add_argument("view", choices=list(VIEWS) + ["index"],
+                    help="index は wiki/index.md の生成ブロックだけを差し替える")
     ap.add_argument("--project", help="対象プロジェクト slug（省略時は projects/current.md）")
     ap.add_argument("--repo", default=".", help="リポジトリルート")
     ap.add_argument("--out", help="出力先パス（省略時は wiki/views/<既定名> に書き込む）")
@@ -575,6 +648,10 @@ def main() -> int:
     root = repo / "projects" / (slug or "")
     if not slug or not (root / "wiki").is_dir():
         sys.exit(f"プロジェクトが見つからない: {slug!r}")
+    if args.view == "index":
+        changed = write_index(Project(root))
+        print(f"{'更新' if changed else '変更なし'}: {root / 'wiki' / 'index.md'}")
+        return 0
     filename, fn = VIEWS[args.view]
     out = fn(Project(root))
     if out is None:

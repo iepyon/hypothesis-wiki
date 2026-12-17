@@ -21,12 +21,18 @@ description: 曖昧なアイデアや思いつきを、反証可能な仮説レ�
 
 4. **タイプ・初期確信度・ステータスを決める** — タイプは playbook の「形成すべき仮説タイプ」から判定。新規で証拠がなければ確信度は 1-2（勘）、状況証拠があれば 3-4。ステータスは通常 `未検証`。`importance` は原則 `auto`（ステージから自動決定）。**核心となる仮説なら frontmatter `core: true` を立てる**（list で ★ 表示）。
 
-5. **レコードを発番・作成する** — `wiki/hypotheses/` の既存最大番号+1で `<PREFIX>-H-NNN` を採番（再利用禁止）。`templates/hypothesis.md` に従って作成。frontmatter の `id` は**ファイル名と同じ接頭辞つき**にする（例 ファイル `SELF-H-001.md` なら `id: SELF-H-001`）。**frontmatter `short-title` に list の mermaid 用の短ラベル（8字程度）を書く**（省略時はタイトルを機械切り詰め）。**派生元（ピボット・巻き戻し再出発の系譜）があれば frontmatter `derived-from` に接頭辞つきで1件書き**（cardinality one）、本文「系譜」にも `[[<PREFIX>-H-NNN]]` を併記する（must-wikilink。frontmatter だけではObsidianグラフに辺が出ない）。**この仮説が因果的に別の仮説を導くなら frontmatter `leads-to` に接頭辞つきで列挙し、本文「系譜」にも wikilink を併記する**（list の mermaid 矢印になる）。**ソリューション仮説なら frontmatter `addresses` に対応する課題仮説を列挙し、本文にも `[[<PREFIX>-H-NNN]]` を併記する**（relations のフィット表になる）。addresses を決めるときは、`wiki/hypotheses/` の既存**課題仮説**を候補として提示し、どれに対応するかを選ばせる（型宣言 domain=ソリューション仮説・range=課題仮説）。確信度履歴テーブルに初期行を入れる。ディレクトリに `.gitkeep` が残っていれば削除してよい。
+5. **レコードを作成する（ツール）** — 次を実行する。採番（既存最大+1・取り下げ番号は再利用しない）・ID＝ファイル名＝frontmatter `id` の一致・初期履歴行・系譜の wikilink・上流仮説の `leads-to`・`.gitkeep` 削除・index の表・log の起票行は**ツールが行う**（手で書かない）:
+   ```
+   python3 tools/new_record.py H --title "<タイトル>" --type <タイプ> --short-title "<8字程度>" \
+       [--confidence N --reason "〈二次〉…"] [--derived-from <ID>] [--leads-to <ID,…>] [--led-from <ID,…>] \
+       [--addresses <ID,…>] [--core]
+   ```
+   - `--derived-from`: ピボット・巻き戻し再出発の派生元（1件）。`--leads-to`: この仮説が因果的に導く先。`--led-from`: この仮説を因果先とする上流（上流側の `leads-to` に足される）。
+   - `--addresses`（ソリューション仮説のみ）: 既存の**課題仮説**を候補として提示し、どれに対応するかを選ばせてから渡す。
+   - 確信度3以上の初期値には証拠種別タグ付きの `--reason` が要る（ツールが検査し、足りなければ何も書かずに止まる）。
+   - 作成後、出力されたファイルの「仮説文」「前提」を手順3の内容で書き換える。「系譜」に補足があれば説明を足す（ツールが入れた wikilink 行は消さない）。
 
-6. **index と log を更新する** — `wiki/index.md` の該当タイプ表に1行追加。`wiki/log.md` に追記:
-   `## [YYYY-MM-DD] hypothesis | <PREFIX>-H-NNN <要約> → 新規作成 確信度N/未検証`
-
-7. **セッション終了時の自己点検** — 「状況・行動仮説が最低1件あるか」を確認する。課題仮説ばかりで行動仮説が0件なら、行動（CPF Q3）の深掘りに戻して1本作る。
+6. **セッション終了時の自己点検** — 「状況・行動仮説が最低1件あるか」を確認する。課題仮説ばかりで行動仮説が0件なら、行動（CPF Q3）の深掘りに戻して1本作る。
 
 ## 守ること
 
@@ -40,8 +46,8 @@ description: 曖昧なアイデアや思いつきを、反証可能な仮説レ�
 
 - **反証との区別**: 起票直後・検証活動（ACT）に未紐づけの取り下げは**反証ではない**（証拠で崩れたわけではない、単なる撤回）。検証活動に紐づいて否定された場合は取り下げでなく `/ingest` の**反証**（status `反証`）で扱う。
 - **手順**:
-  1. 対象レコード `wiki/hypotheses/<PREFIX>-H-NNN.md` を削除する。
-  2. `wiki/log.md` に追記: `## [YYYY-MM-DD] hypothesis | <PREFIX>-H-NNN 取り下げ（ユーザー判断） → レコード削除。反証ではない。ID <PREFIX>-H-NNN は欠番として再利用しない`
+  1. **先に** log に記録する（レコードがまだあるうちに。`append_log.py` は実在しない ID を、log に既出でない限り拒否する）: `python3 tools/append_log.py hypothesis <PREFIX>-H-NNN "取り下げ（ユーザー判断）" "レコード削除。反証ではない。ID <PREFIX>-H-NNN は欠番として再利用しない"`（この記録があるので `new_record.py` は番号を再利用しない）
+  2. 記録できたら、対象レコード `wiki/hypotheses/<PREFIX>-H-NNN.md` を削除する。
   3. **IDは欠番として残し、再利用しない**（不変ルール5）。詰め直し（リナンバリング）はしない。
-  4. 他レコード本文の被リンク `[[<PREFIX>-H-NNN]]` を洗い出し（`grep`）、残る仮説へ繋ぎ直すか記述を修正する（リンク切れを残さない）。
-  5. `index.md` の該当行を削除。生成ビューは `/view` で再生成する。
+  4. 他レコードの被参照（本文 `[[<PREFIX>-H-NNN]]` と frontmatter の `leads-to` 等）を `grep` で洗い出し、残る仮説へ繋ぎ直すか記述を修正する（リンク切れを残さない。`python3 tools/hwlint.py` で確認）。
+  5. `python3 tools/gen_views.py index` で index の表を再生成する（ビューはターン終了時のフックが再生成する）。

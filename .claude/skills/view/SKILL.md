@@ -13,7 +13,7 @@ description: 仮説レコードからビュー（一覧／ボード）を wiki/v
 
 引数に応じて生成するビューを切り替える。指定がなければどれを生成するか尋ねる。
 
-生成できるのは `list`・`board`・`relations` の3つ（`vp` は生成停止中。再開手順は `tools/gen_views.py` のコメントにある）。
+生成できるのは `list`・`board`・`relations` の3つ（`vp` は生成停止中。再開手順は `tools/gen_views.py` のコメントにある）。`wiki/index.md` の表も同じ generator の `python3 tools/gen_views.py index` が作る（ビューではなく index.md 内の生成ブロックを差し替える。表の外の注記は手書きのまま残る）。
 
 ### `list` — 全仮説テーブル（機械生成）
 

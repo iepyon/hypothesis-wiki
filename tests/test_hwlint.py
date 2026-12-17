@@ -241,6 +241,59 @@ class IdSequenceTest(unittest.TestCase):
             })
             self.assertEqual([p for p in hwlint.lint_project(root) if p.check == "id-seq"], [])
 
+    def test_reused_withdrawn_id_is_error(self):
+        # 最大番号 DEMO-H-002 を取り下げた後、同じ番号で別の仮説を作った
+        log = "## [2026-07-02] hypothesis | DEMO-H-002 取り下げ（ユーザー判断） → レコード削除\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_project(tmp, {
+                "wiki/hypotheses/DEMO-H-001.md": hyp(),
+                "wiki/hypotheses/DEMO-H-002.md": hyp(id="DEMO-H-002"),
+                "wiki/log.md": log,
+            })
+            self.assertTrue(any(p.check == "id-seq" and p.level == "error" and p.where == "DEMO-H-002"
+                                for p in hwlint.lint_project(root)))
+
+
+class NextIdTest(unittest.TestCase):
+    def setUp(self):
+        import next_id
+        self.next_id = next_id
+
+    def project(self, tmp, files):
+        return hwlint.Project(make_project(tmp, files))
+
+    def test_empty_project_starts_at_001(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self.next_id.next_id(self.project(tmp, {}), "DEMO", "H"), "DEMO-H-001")
+
+    def test_max_plus_one_per_kind(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self.project(tmp, {
+                "wiki/hypotheses/DEMO-H-001.md": hyp(),
+                "wiki/hypotheses/DEMO-H-003.md": hyp(id="DEMO-H-003"),
+                "wiki/activities/DEMO-ACT-001.md": act(),
+                "wiki/activities/DEMO-ACT-001-script.md": "台本",
+            })
+            self.assertEqual(self.next_id.next_id(p, "DEMO", "H"), "DEMO-H-004")
+            self.assertEqual(self.next_id.next_id(p, "DEMO", "ACT"), "DEMO-ACT-002")
+            self.assertEqual(self.next_id.next_id(p, "DEMO", "DEC"), "DEMO-DEC-001")
+
+    def test_withdrawn_max_is_not_reused(self):
+        log = "## [2026-07-02] hypothesis | DEMO-H-002 取り下げ（ユーザー判断） → レコード削除\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self.project(tmp, {"wiki/hypotheses/DEMO-H-001.md": hyp(), "wiki/log.md": log})
+            self.assertEqual(self.next_id.next_id(p, "DEMO", "H"), "DEMO-H-003")
+
+    def test_prefix_from_current_md(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_project(tmp, {})
+            write(Path(tmp), "projects/current.md",
+                  "current-project: demo\n\n| slug | 接頭辞 | 説明 |\n|---|---|---|\n| demo | DM | テスト |\n")
+            out = subprocess.run([sys.executable, str(TOOLS / "next_id.py"), "ACT", "--repo", tmp],
+                                 capture_output=True, text=True, check=True).stdout.strip()
+            self.assertEqual(out, "DM-ACT-001")
+            self.assertTrue(root.is_dir())
+
 
 class LogSyncTest(unittest.TestCase):
     def test_history_change_missing_in_log_warned(self):
@@ -267,16 +320,18 @@ class LogSyncTest(unittest.TestCase):
 
 
 class IndexSyncTest(unittest.TestCase):
-    def test_index_mismatch_detected(self):
-        index = ("# 仮説カタログ\n\n## 課題仮説\n\n"
-                 "| ID | タイトル | 確信度 | ステータス | ステージ |\n|---|---|---|---|---|\n"
-                 "| [[DEMO-H-001]] | テスト仮説 | 9 | 検証済み | CPF |\n")
+    def test_stale_generated_block_is_error(self):
+        import gen_views
+        index = (f"# 仮説カタログ\n\n{gen_views.INDEX_BEGIN}\n"
+                 "| [[DEMO-H-001]] | テスト仮説 | 9 | 検証済み | CPF |\n"
+                 f"{gen_views.INDEX_END}\n")
         with tempfile.TemporaryDirectory() as tmp:
             root = make_project(tmp, {
                 "wiki/hypotheses/DEMO-H-001.md": hyp(),
                 "wiki/index.md": index,
             })
-            self.assertTrue(any(p.check == "index-sync" for p in hwlint.lint_project(root)))
+            found = [p for p in hwlint.lint_project(root) if p.check == "index-sync"]
+            self.assertEqual([p.level for p in found], ["error"])
 
 
 class FictionalCapTest(unittest.TestCase):

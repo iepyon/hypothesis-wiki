@@ -40,15 +40,27 @@ AIはこのファイルの規約に従って「規律あるWikiの保守者」�
 `.claude/skills/` の各スキルは、冒頭でこの節を参照し**そのスキル固有の手順だけ**を書く（下記の規約を各スキルにコピーしない＝二重管理・ドリフト防止）。
 
 1. **プロジェクト解決** — まず `projects/current.md` の `current-project: <slug>` を読み、「プロジェクト一覧」表で接頭辞（PREFIX）を確定する。以降 `sources/` `wiki/` は `projects/<slug>/` 配下を指す。`/lint` `/view` は現在プロジェクトのみを対象にする。ステージが要るスキルは `wiki/stage.md` と対応する `playbooks/<stage>.md` も読む。
-2. **ID・接頭辞** — ID＝ファイル名＝frontmatter `id` を三者一致させ、すべてプロジェクト接頭辞つき（例 `SELF-H-001`）。採番は種別×プロジェクトごとの既存最大+1。再利用禁止（取り下げた番号は欠番として残す）。
+2. **ID・接頭辞** — ID＝ファイル名＝frontmatter `id` を三者一致させ、すべてプロジェクト接頭辞つき（例 `SELF-H-001`）。採番は種別×プロジェクトごとの既存最大+1。再利用禁止（取り下げた番号は欠番として残す）。採番は手で数えず `tools/new_record.py`（内部で `tools/next_id.py`）に任せる。
 3. **リンク記法** — 接頭辞つきノート間の相互参照は**必ず本文に wikilink**（`[[SELF-H-001]]`。frontmatter 配列だけではObsidianグラフに辺が出ない）。schema層（`playbooks/`・`CLAUDE.md` 等の非ノート）は**相対mdリンク**で書く（wikilinkは解決せずリンク切れになる）。`../` の深さは**参照元ファイルの位置で変わる**:
 
    | 参照元の位置 | 深さ | 例 |
    |---|---|---|
    | `wiki/` 直下（`stage.md`・`index.md`） | `../../../` | `[playbooks/cpf.md](../../../playbooks/cpf.md)` |
    | `wiki/<種別>/` 配下（H・ACT・DEC） | `../../../../` | `[playbooks/cpf.md](../../../../playbooks/cpf.md)` |
-4. **.gitkeep** — 空ディレクトリ雛形の `.gitkeep` は、そのディレクトリに最初のレコードを作成したら削除してよい（任意）。
+4. **.gitkeep** — 空ディレクトリ雛形の `.gitkeep` は、そのディレクトリに最初のレコードを作成したら削除してよい（`tools/new_record.py` が削除する）。
 5. **承認規律** — 確信度・ステータスの変更は必ず ACT/DEC に紐づけ、**提案 → ユーザー承認 → 反映**する（不変ルール参照）。非対話/バッチ実行では、①成功基準の判定が機械的に〈支持〉/〈反証〉に定まり、②提案する確信度が証拠の階梯（下記「確信度とステータス」）の範囲に収まる場合に限り、提案内容を明示のうえ自動反映してよい。〈判断保留〉や、解釈を要する／証拠の階梯を超える引き上げは、必ず対話で承認を得る。
+6. **書き込みはツール経由** — 「決まった値をどこにどう書くか」は下表のツールに任せ、frontmatter・確信度履歴・log・index を手で書かない（LLM の手書きは揺れる）。**値そのもの（仮説文・確信度をいくつにするか・学び・判断理由）を決めるのは LLM と人間**で、ツールは決めない。ツールは書く前に規約を検査し、違反があれば何も書かずに `エラー:` を出して止まる（止まったら値を勝手に直さず、理由を示して提案し直す）。
+
+   | やること | ツール |
+   |---|---|
+   | レコード（H/ACT/DEC）を作る（採番・ID三者一致・関係の二重表現・初期履歴行・DEC の確信度スナップショット・`.gitkeep` 削除・index・起票の log） | `python3 tools/new_record.py H\|ACT\|DEC …` |
+   | 承認済みの確信度・ステータス変更を反映する（frontmatter・確信度履歴・ACT の確信度の更新表と `outcome`・log・index を一括。証拠の階梯・架空上限・矛盾を検査） | `python3 tools/apply_update.py --source <ACT/DEC> --update <H> <確信度> <ステータス> "〈…〉根拠" …` |
+   | log に1行足す（上の2つが書かない記録: 意思決定・取り下げ・lint・プロトタイプ生成など） | `python3 tools/append_log.py <type> <ID\|-> "<要約>" "<影響>"` |
+   | 本文に無い関係の wikilink を frontmatter から補う | `python3 tools/sync_relations.py [--check]` |
+   | index.md の表を再生成する（表の外の注記は手書き） | `python3 tools/gen_views.py index` |
+   | 次に検証すべき仮説（4象限）／揺さぶる標的の候補を出す | `python3 tools/query.py next` ／ `python3 tools/query.py risks` |
+   | 新しいプロジェクトを作る | `python3 tools/new_project.py <slug> <PREFIX> "<説明>"` |
+   | 次のIDだけ知りたい | `python3 tools/next_id.py H\|ACT\|DEC` |
 
 ## レコード種別とスキーマ
 
@@ -150,7 +162,7 @@ demo/interview の活動（ACT）に紐づく（ACTのテストカードから�
 2. 変更時は仮説レコードの確信度履歴テーブルに1行追記し、`projects/<slug>/wiki/log.md` にも追記する
 3. `projects/<slug>/sources/` の既存ファイルは改変・削除しない（`/ingest` による新規生データの追加は可。一度置いた観測データは後から書き換えない）。`projects/<slug>/wiki/log.md` は追記のみ（過去行の編集禁止）
 4. `projects/<slug>/wiki/views/` と `projects/<slug>/wiki/prototypes/` は生成物。記録の修正はレコード側で行い、生成物は再生成する
-5. ID採番は**種別×プロジェクトごと**に既存最大値+1で、プロジェクト接頭辞つき（例 `SELF-H-001`）。IDの再利用禁止（取り下げた番号は欠番として残す）
+5. ID採番は**種別×プロジェクトごと**に既存最大値+1で、プロジェクト接頭辞つき（例 `SELF-H-001`）。IDの再利用禁止（取り下げた番号は欠番として残す。`tools/next_id.py` は log に一度でも現れた番号も「使用済み」として数える）
 6. テストカードの成功基準は検証開始後に書き換えない（後知恵バイアス防止）
 
 ## ステージと重要度
@@ -179,6 +191,7 @@ SPF = Solution Product Fit ／ PMF = Product Market Fit（各 `playbooks/<stage>
 
 type は `hypothesis` `interview` `demo` `survey` `mvp-test` `desk-research` `self-reflection` `decision` `lint` のいずれか。
 例: `grep "decision" projects/<slug>/wiki/log.md` で意思決定だけを抽出できる。
+type の語彙の正本は [ontology.yaml](ontology.yaml) の `log.types`。行は `tools/new_record.py`・`tools/apply_update.py`・`tools/append_log.py` が組み立てて追記する（手で書かない）。
 
 ## ワークフロー（スキルとの対応）
 

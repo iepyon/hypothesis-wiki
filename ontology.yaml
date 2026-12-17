@@ -52,6 +52,8 @@ entities:
       - {name: mvp-test}
       - {name: desk-research}
       - {name: self-reflection}
+    # 学習カード記入後の判定（frontmatter outcome）。空=未実施。board サマリへ射影する。
+    outcomes: [起票, 支持, 反証, 判断保留, 是正]
 
   DEC:
     label: 意思決定
@@ -70,6 +72,9 @@ entities:
 # cardinality   = one（単一）| many（配列）
 # inverse       = 逆方向の呼称（バックリンク表示・ナビゲーションに使う）
 # must-wikilink = true なら本文にも wikilink を張る（Obsidian グラフに辺を出すため）
+# body-section  = H の場合、本文 wikilink を「- <label>: [[…]]」の箇条で置く節（## 見出し名）
+# body-line     = ACT/DEC の場合、本文 wikilink を並べる行の書き出し（「<body-line>: [[…]] [[…]]」）
+#                 tools/sync_relations.py が frontmatter からこの位置へ不足分を補う
 relations:
   - name: derived-from
     field: derived-from
@@ -78,6 +83,7 @@ relations:
     cardinality: one
     inverse: derives
     must-wikilink: true
+    body-section: 系譜
     label: 派生元
     inverse-label: 派生先
     description: 派生・ピボット・巻き戻し再出発の系譜（この仮説の派生元）
@@ -89,6 +95,7 @@ relations:
     cardinality: many
     inverse: led-from
     must-wikilink: true
+    body-section: 系譜
     label: 因果先
     inverse-label: 因果元
     description: 因果的に導く先の仮説。list の mermaid バリューチェーン矢印になる
@@ -102,6 +109,7 @@ relations:
     cardinality: many
     inverse: addressed-by
     must-wikilink: false      # 現在フィット表は休眠。本文 wikilink 必須にしない
+    body-section: 系譜
     label: 対応課題
     inverse-label: 対応する価値
     description: ソリューション仮説→対応する課題仮説（バリュープロポジションのフィット）
@@ -113,6 +121,7 @@ relations:
     cardinality: many
     inverse: validated-by
     must-wikilink: true
+    body-line: 対象仮説
     label: 検証対象
     inverse-label: 検証活動
     description: この活動が検証する仮説
@@ -124,9 +133,16 @@ relations:
     cardinality: many
     inverse: informs
     must-wikilink: true
+    body-line: 根拠となった活動
     label: 根拠活動
     inverse-label: 導いた判断
     description: この意思決定の根拠となった活動
+
+# ── 活動ログ（wiki/log.md） ─────────────────────────────────────────────
+# 1行の形式: ## [YYYY-MM-DD] <type> | <ID> <要約> → <影響仮説と確信度変化>
+# type の語彙。ACT の type に加え、起票（hypothesis）・意思決定（decision）・健全性チェック（lint）。
+log:
+  types: [hypothesis, interview, demo, survey, mvp-test, desk-research, self-reflection, decision, lint]
 
 # ── 状態機械 ────────────────────────────────────────────────────────
 state-machines:
@@ -154,6 +170,11 @@ state-machines:
     focus: 8
     other: 4
 
+  # アサンプションマッピング（重要度×確信度の4象限）。確信度がこの値以上を「証拠あり（高）」とする。
+  # 重要度の高低は importance-weights.focus を閾値にする。/plan・tools/query.py が使う。
+  assumption-map:
+    high-confidence-min: 7
+
   # 検証ステータス（並び順 = ビューの集計・表示順）
   statuses:
     - {name: 検証済み, emoji: "✅"}
@@ -166,7 +187,9 @@ state-machines:
     min: 1
     max: 10
     fictional-cap: 8          # 架空/シミュレーションデータ由来の確信度は上限8
-    fictional-markers: [架空, シミュレーション]   # 架空データを示す本文マーカー語彙（fictional-cap 判定に使う）
+    fictional-markers: [架空, シミュレーション]   # 架空データを示すマーカー語彙（fictional-cap 判定に使う）
+    # ACT が架空由来かは、ACT の title・本文の `生データ:` 行・`> ⚠️` 注記行にマーカーがあるかで判定する（本文の散文は見ない）。
+    # 履歴行の根拠セルに 〈架空〉タグ・マーカーがあれば、その行も架空由来とみなす。
     # status × 確信度の許容域（外れたら warning）。検証の2軸の食い違い（矛盾）を検出する。
     status-bounds:
       検証済み: {min: 5}      # 検証済みなのに確信度が低い
