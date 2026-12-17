@@ -26,7 +26,7 @@ AIが「規律あるWikiの保守者」として運用する。
 
 ### なぜこのキットか（競合の中での立ち位置）
 
-2ラウンドの競合調査（[docs/competitive-analysis.md](docs/competitive-analysis.md)）では、
+2ラウンドの競合調査では、
 ①プレーンテキスト/Git/Obsidian の LLM-wiki、②CPF→PMF のステージゲート、③証拠に強制紐づけされる
 単一の1〜10確信度——の三点を同時に満たす既存プロダクトは確認できなかった。
 
@@ -171,7 +171,6 @@ hypothesis-wiki/
 ├── docs/
 │   ├── skill-improvements.md        # スキル改善バックログ（SI-NNN）
 │   ├── ontology-improvements.md     # オントロジー改善バックログ
-│   ├── competitive-analysis.md      # 競合調査メモ
 │   └── superpowers/{specs,plans}/   # 設計・計画ドキュメント
 └── projects/               # 案件単位の仮説検証（各案件が sources と wiki を持つ）
     ├── current.md          # 現在アクティブな案件（slug）を指すポインタ
