@@ -57,6 +57,9 @@ COUNTED_FROM = "自認"    # 一次情報では、この段より弱い証拠を
 NO_COUNTER = "探したが無し"
 TEXT_MAX = 4             # 二次情報だけを根拠にした確信度の上限（〈二次〉と同じ扱い）
 GUESS_MAX = 2            # 推測と提言（どちらも未検証）の上限
+NOT_INDEPENDENT = "独立した点検ではない"  # 自分で点検したとき review.md に書く。check が残りとして出す
+LEANING_MAX = 5          # 判断保留でも、支持のほうが多く、MIN_TEXTS 人が LEANING_FLOOR 以上のときの上限
+LEANING_FLOOR = "実コスト"
 PRIMARY_MAX = 8          # 一次情報の上限。9 以上は、反証を試みる検証か実際の観測で決める
 
 
@@ -234,7 +237,7 @@ def check_scenes(study: Study, texts: list, scenes: list) -> tuple:
         todo.append(f"場面が1つも無い読了の文章: {' '.join(silent)}（場面が無ければ理由を書いて除外する）")
     judged = sum(1 for s in scenes if s["人の判定"])
     if judged < min(10, len(scenes)) or not scenes:
-        todo.append(f"人の判定が {judged} 件（目安は10件。済むまで報告書に「人の確認はまだ」と書く）")
+        todo.append(f"人の判定が {judged} 件（目安は{min(10, len(scenes)) or 10}件。済むまで報告書に「人の確認はまだ」と書く）")
     fix = [s["場面ID"] for s in scenes if s["人の判定"] in ("直す", "外す")]
     if fix:
         todo.append(f"人が「直す・外す」とした場面が残っている: {' '.join(fix)}（直したら判定を空に戻して見てもらう）")
@@ -279,10 +282,22 @@ class Weight:
         first = people(rows, by_text, self.unit, primary_only=True)
         self.limit, self.why = self.ceiling([r for who, r in first.items() if who not in no])
 
+    def advice(self) -> str:
+        """判定ごとの、値の決め方の目安。決めるのは人とLLM。"""
+        if self.verdict == "支持":
+            step = 2 if self.no else 0 if self.yes >= 5 else 1
+            return f"上げるなら {self.limit - step} が目安"
+        if self.verdict == "反証":
+            return "3 へ下げる（今が 3 以下なら 2）のが目安"
+        return "据え置くのが目安" + (f"（対話で承認を得れば {self.limit} まで）" if self.limit > TEXT_MAX else "")
+
     def ceiling(self, ranks: list) -> tuple:
         """二次情報だけなら TEXT_MAX。一次情報は、MIN_TEXTS 人が証拠の階梯の要求段（ontology の evidence-floor）
-        以上なら、その帯の上まで。支持と言えない間は TEXT_MAX を超えない。"""
+        以上なら、その帯の上まで。支持と言えない間は TEXT_MAX（強い証拠が寄っていれば LEANING_MAX）まで。"""
         if self.verdict != "支持":
+            strong = sum(rank >= EVIDENCE_RANK[LEANING_FLOOR] for rank in ranks)
+            if self.yes > self.no and strong >= MIN_TEXTS:
+                return LEANING_MAX, f"判定の目安は{self.verdict}だが、{strong} {self.unit}が〈{LEANING_FLOOR}〉以上"
             return TEXT_MAX, f"判定の目安が{self.verdict}"
         top = PRIMARY_MAX
         for min_conf, floor in EVIDENCE_FLOOR:  # 強い順
@@ -294,7 +309,7 @@ class Weight:
 
     def __str__(self) -> str:
         both = f"・両方 {len(self.both)}（{'・'.join(self.both)}）" if self.both else ""
-        return f"支持 {self.yes}・反証例 {self.no}{both}（{self.unit}）→ 目安は{self.verdict}"
+        return f"支持 {self.yes}・反証例 {self.no}{both}（{self.unit}）→ 目安は{self.verdict}。{self.advice()}"
 
 
 def theme_limit(theme: dict, by_scene: dict, by_text: dict) -> tuple:
@@ -320,6 +335,11 @@ def linked_limits(texts: list, scenes: list, themes: list) -> dict:
     return out
 
 
+def initial_limit(limit: int) -> int:
+    """この調査を読んで作った仮説の、初めの確信度の上限。保留のテーマからでも、思いつき（1-2）としては残せる。"""
+    return min(TEXT_MAX, max(limit, GUESS_MAX))
+
+
 def require_initial_limit(project, act: str, conf: int) -> None:
     """台帳のある活動から起票する仮説の、初めの確信度を検査する（new_record.py が呼ぶ）。"""
     if (project.wiki / "studies" / act).is_dir() and conf > TEXT_MAX:
@@ -337,6 +357,15 @@ def require_within_limit(project, act: str, hid: str, conf: int) -> None:
     limit, tid, why = limits[hid]
     if conf > limit:
         raise ToolError(f"{hid}: 確信度 {conf} には上げられない（{tid} で上げてよいのは {limit} まで。{why}）")
+
+
+def theme_line(theme: dict, n: int, by_scene: dict, by_text: dict) -> str:
+    """観測テーマ1件の、人数・判定の目安・確信度の上限を1行にする。"""
+    w, (limit, why) = Weight(theme, by_scene, by_text), theme_limit(theme, by_scene, by_text)
+    name = f"{theme['テーマID']} {theme['仮説ID']}".strip()
+    if theme["判定"] != "残す":
+        return f"{name}: 根拠の文章 {n} 件。{w}。{why}なので確信度は上げられない"
+    return f"{name}: 根拠の文章 {n} 件。{w}。確信度の上限 {limit}（{why}。この調査で起票するなら初めは {initial_limit(limit)} まで）"
 
 
 def check_themes(study: Study, texts: list, scenes: list, themes: list) -> tuple:
@@ -379,8 +408,12 @@ def check_themes(study: Study, texts: list, scenes: list, themes: list) -> tuple
             for r in sorted(set(refs) & set(split_list(t["反証例"]))):
                 errors.append(f"{tid}: {r} が根拠と反証例の両方にある")
             if t["種別"] == "観測" and t["判定"] != "外す":
-                w, limit = Weight(t, by_scene, by_text), theme_limit(t, by_scene, by_text)
-                print(f"{tid}{' ' + t['仮説ID'] if t['仮説ID'] else ''}: 文章 {n} 件。{w}。確信度の上限 {limit[0] or '（上げない）'}（{limit[1]}）")
+                print(theme_line(t, n, by_scene, by_text))
+            if t["仮説タイプ"] == "市場スケール仮説":
+                blank = sorted({by_scene[r]["文章ID"] for r in refs + split_list(t["反証例"])
+                                if r in by_scene and not by_text.get(by_scene[r]["文章ID"], {}).get("所属")})
+                if blank:
+                    errors.append(f"{tid}: 所属が空: {' '.join(blank)}（市場は所属で数える。分からなければ「不明」と書く）")
         if t["仮説ID"] and t["判定"] == "外す":
             errors.append(f"{tid}: 判定が「外す」なのに仮説 {t['仮説ID']} に結び付いている")
     for hid, (limit, tid, why) in linked_limits(texts, scenes, themes).items():
@@ -400,9 +433,10 @@ def check_hypothesis(study: Study, hid: str, limit: int, tid: str, why: str) -> 
             continue
         conf = int(row["confidence"])
         # 見るのは、この調査による引き上げ（初めの値を含む）だけ。下げる・据え置くのは常に許す
-        if f"[[{study.act}]]" in row["activity"] and not previous and conf > TEXT_MAX:
-            errors.append(f"{hid}: この調査で起票したのに、初めの確信度が {conf}（読んだ後に作った仮説は {TEXT_MAX} まで）")
-        elif f"[[{study.act}]]" in row["activity"] and conf > max(previous, limit):
+        mine = f"[[{study.act}]]" in row["activity"]
+        if mine and not previous and conf > initial_limit(limit):
+            errors.append(f"{hid}: この調査で起票した仮説の、初めの確信度が {conf}（{tid} からは {initial_limit(limit)} まで。{why}）")
+        elif mine and previous and conf > max(previous, limit):
             errors.append(f"{hid}: この調査を根拠に確信度 {conf} へ上げている（{tid} で上げてよいのは {limit} まで。{why}）")
         previous = conf
     return errors
@@ -416,8 +450,11 @@ def cmd_check(study: Study, strict: bool) -> int:
         todo += r
     if not study.path("second").exists():
         todo.append("二度読み（second.csv）がまだ")
-    if not (study.dir / f"{study.act}-review.md").exists():
-        todo.append(f"別の目での点検（{study.act}-review.md）がまだ")
+    review = study.dir / f"{study.act}-review.md"
+    if not review.exists():
+        todo.append(f"別の目での点検（{review.name}）がまだ")
+    elif NOT_INDEPENDENT in review.read_text(encoding="utf-8"):
+        todo.append(f"別の目での点検がまだ（{review.name} は自己点検）")
     for e in errors:
         print(f"  [誤り] {e}")
     for r in todo:

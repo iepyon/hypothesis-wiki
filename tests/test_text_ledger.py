@@ -154,7 +154,7 @@ class CheckTest(unittest.TestCase):
             themes = load(d, "themes")
             themes[0]["仮説ID"] = "DEMO-H-001"
             save(d, themes=themes)
-            self.assertIn("初めの確信度が 6", t.tool("text_ledger", "check", ACT, check=False).stdout)
+            self.assertIn("初めの確信度が 6（T01 からは 4 まで", t.tool("text_ledger", "check", ACT, check=False).stdout)
 
     def test_unquoted_comma_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -221,8 +221,8 @@ class InterviewTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             t, d = self.interviews(tmp, "行動")
             self.add_people(d, 6)
-            self.assertIn("支持 3・反証例 1（人）→ 目安は支持。確信度の上限 8", self.weigh(t, d, 反証例="A4-1"))
-            self.assertIn("目安は判断保留。確信度の上限 4", self.weigh(t, d, 反証例="A4-1 A5-1"))
+            self.assertIn("支持 3・反証例 1（人）→ 目安は支持。上げるなら 6 が目安。確信度の上限 8", self.weigh(t, d, 反証例="A4-1"))
+            self.assertIn("目安は判断保留。据え置くのが目安（対話で承認を得れば 5 まで）。確信度の上限 5", self.weigh(t, d, 反証例="A4-1 A5-1"))
             self.assertIn("支持 3・反証例 6（人）→ 目安は反証",
                           self.weigh(t, d, 反証例="A4-1 A5-1 A6-1 A7-1 A8-1 A9-1"))
             self.assertIn("場面ID だけを書く", self.weigh(t, d, 反証例="A4-1 は困っていない"))
@@ -240,14 +240,30 @@ class InterviewTest(unittest.TestCase):
             t, d = self.interviews(tmp, "行動")
             t.tool("new_record", "H", "--title", "h", "--type", "課題仮説", "--source", ACT,
                    "--status", "検証中", "--confidence", "3", "--reason", "〈二次〉x")
-            self.assertIn("確信度の上限 （上げない）", self.weigh(t, d, 判定="保留", 仮説ID="DEMO-H-001"))
+            self.assertIn("テーマが「保留」なので確信度は上げられない", self.weigh(t, d, 判定="保留", 仮説ID="DEMO-H-001"))
             up = ("apply_update", "--source", ACT, "--summary", "s", "--update", "DEMO-H-001")
             self.assertEqual(t.tool(*up, "4", "検証中", "〈自認〉x", check=False).returncode, 2)
             t.tool(*up, "2", "検証中", "〈自認〉反証例が多い")
 
+    def test_guess_from_pending_theme_stays_low(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t, d = self.interviews(tmp, "行動")
+            for conf in ("2", "3"):
+                t.tool("new_record", "H", "--title", "h", "--type", "課題仮説", "--source", ACT,
+                       "--status", "未検証", "--confidence", conf, "--reason", "〈行動〉1名")
+            self.assertNotIn("初めの確信度", self.weigh(t, d, 判定="保留", 仮説ID="DEMO-H-001"))
+            self.assertIn("初めの確信度が 3（T01 からは 2 まで", self.weigh(t, d, 仮説ID="DEMO-H-002"))
+
+    def test_self_review_stays_on_the_todo_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t, d = study(tmp)
+            (d / f"{ACT}-review.md").write_text("独立した点検ではない\n", encoding="utf-8")
+            self.assertIn("は自己点検", t.tool("text_ledger", "check", ACT).stdout)
+
     def test_market_is_counted_by_organisation(self):
         with tempfile.TemporaryDirectory() as tmp:
             t, d = self.interviews(tmp, "行動")
+            self.assertIn("所属が空: A1 A2 A3", self.weigh(t, d, 仮説タイプ="市場スケール仮説"))
             texts = load(d, "texts")
             for row in texts:
                 row["所属"] = "同じ会社"
@@ -273,7 +289,7 @@ class InterviewTest(unittest.TestCase):
             texts, scenes = load(d, "texts"), load(d, "scenes")
             texts[0]["素材"], scenes[0]["証拠種別"] = "二次情報", "二次"
             save(d, texts=texts, scenes=scenes)
-            self.assertIn("確信度の上限 4（一次情報の支持は 2 人）", t.tool("text_ledger", "check", ACT).stdout)
+            self.assertIn("確信度の上限 4（一次情報の支持は 2 人", t.tool("text_ledger", "check", ACT).stdout)
 
 
 class OrderCountAgreeTest(unittest.TestCase):
