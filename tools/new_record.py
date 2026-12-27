@@ -27,6 +27,7 @@ from hwlint import entity_of, parse_frontmatter, parse_id_array, strip_comments 
 from next_id import next_id  # noqa: E402
 from ontology import ACT_TYPES, DEC_TYPES, H_TYPES, STAGES, is_fictional_activity  # noqa: E402
 from sync_relations import sync_text  # noqa: E402
+from text_ledger import require_initial_limit  # noqa: E402
 from wikiops import (  # noqa: E402
     Changes, ToolError, append_log_text, check_confidence, check_date, id_array,
     log_line, open_project, refresh_index, run, set_fm, table_cell, today,
@@ -84,6 +85,8 @@ def build_h(project, rid, a, stage, date, ch) -> str:
     fictional = bool(source) and is_fictional_activity(project.records[source][1], project.records[source][2])
     reason = a.reason or "初期作成（勘・思いつき）"
     conf = check_confidence(a.confidence, a.status, reason, fictional=fictional)
+    if source:
+        require_initial_limit(project, source, conf)
     derived = require(project, split_ids(a.derived_from), "H", "--derived-from")
     if len(derived) > 1:
         raise ToolError("--derived-from は1件だけ（cardinality one）")

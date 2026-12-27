@@ -35,8 +35,8 @@ from ontology import EVIDENCE_FLOOR, EVIDENCE_LADDER, EVIDENCE_RANK, H_TYPES  # 
 from wikiops import ToolError, open_project, run  # noqa: E402
 
 COLUMNS = {
-    "texts": ["文章ID", "素材", "題名", "URL", "書き手", "日付", "区分", "取得の根拠", "順番", "選び方", "状態", "除外の理由"],
-    "scenes": ["場面ID", "文章ID", "場面", "主体", "行動（引用）", "もう一方の主体", "もう一方の行動（引用）",
+    "texts": ["文章ID", "素材", "題名", "URL", "書き手", "所属", "日付", "区分", "取得の根拠", "順番", "選び方", "状態", "除外の理由"],
+    "scenes": ["場面ID", "文章ID", "対象者", "場面", "主体", "行動（引用）", "もう一方の主体", "もう一方の行動（引用）",
                "理由（引用）", "困りごと（引用）", "解釈", "理由（推測）", "暗黙の前提（推測）", "推測が外れる条件", "印", "証拠種別",
                "人の判定", "直したい点"],
     "themes": ["テーマID", "仮説タイプ", "種別", "テーマ", "根拠", "反証例", "別の説明", "三角測量", "判定", "仮説ID"],
@@ -52,7 +52,9 @@ STATES = ("未読", "読了", "除外")
 KINDS = ("観測", "推測", "提言")  # 観測 = 引用に直接書かれている。推測 = 書かれていないことをこちらで推した
 VERDICTS = ("残す", "保留", "外す")
 HUMAN = ("妥当", "直す", "外す")
-MIN_TEXTS = 3            # テーマを「残す」にするのに要る、別々の文章の数
+MIN_TEXTS = 3            # テーマを「残す」にする文章の数。支持・反証と言うのに要る人数も同じ
+COUNTED_FROM = "自認"    # 一次情報では、この段より弱い証拠を人数に数えない
+NO_COUNTER = "探したが無し"
 TEXT_MAX = 4             # 二次情報だけを根拠にした確信度の上限（〈二次〉と同じ扱い）
 GUESS_MAX = 2            # 推測と提言（どちらも未検証）の上限
 PRIMARY_MAX = 8          # 一次情報の上限。9 以上は、反証を試みる検証か実際の観測で決める
@@ -239,48 +241,72 @@ def check_scenes(study: Study, texts: list, scenes: list) -> tuple:
     return errors, todo
 
 
-def ceiling(rows: list, by_text: dict) -> tuple:
-    """根拠の場面から、この調査で提案してよい確信度の上限と、その理由を返す。
+def people(rows: list, by_text: dict, unit: str, primary_only=False) -> dict:
+    """場面の持ち主ごとに、証拠の階梯での最も強い段を返す（二次情報は 0）。
 
-    二次情報だけなら TEXT_MAX。一次情報は、別々の対象者 MIN_TEXTS 人が証拠の階梯の要求段（ontology の
-    evidence-floor）以上を語っていれば、その帯の上まで。同じ人に何度聞いても1人と数える。"""
+    持ち主は、場面の「対象者」（空なら文章の「書き手」）。同じ人は何度出ても1人。unit が「所属」なら所属で数える。
+    一次情報の〈発言〉は数えない（interest ≠ intent）。"""
     best = {}
     for s in rows:
-        t = by_text.get(s["文章ID"], {})
-        if t.get("素材") == PRIMARY and s["証拠種別"] in EVIDENCE_RANK:
-            best[t["書き手"]] = max(best.get(t["書き手"], 0), EVIDENCE_RANK[s["証拠種別"]])
-    top = PRIMARY_MAX
-    for min_conf, floor in EVIDENCE_FLOOR:  # 強い順
-        n = sum(rank >= EVIDENCE_RANK[floor] for rank in best.values())
-        if n >= MIN_TEXTS:
-            return top, f"対象者 {n} 人が〈{floor}〉以上"
-        top = min_conf - 1
-    return TEXT_MAX, f"一次情報の対象者は {len(best)} 人" if best else "二次情報だけ"
+        t = by_text.get(s["文章ID"])
+        if t is None or (primary_only and t["素材"] != PRIMARY):
+            continue
+        rank = EVIDENCE_RANK.get(s["証拠種別"], 0) if t["素材"] == PRIMARY else 0
+        if t["素材"] == PRIMARY and rank < EVIDENCE_RANK[COUNTED_FROM]:
+            continue
+        name = (t["所属"] if unit == "所属" else "") or s["対象者"] or t["書き手"] or t["文章ID"]
+        best[name] = max(best.get(name, 0), rank)
+    return best
 
 
-def refuting(theme: dict, by_scene: dict) -> list:
-    """「反証例」の欄に書かれた場面ID を拾う（ID のほかに一言を添えてよい）。"""
-    return [s for sid, s in by_scene.items()
-            if re.search(rf"(?<![\w-]){re.escape(sid)}(?![\w-])", theme["反証例"], re.ASCII)]
+class Weight:
+    """観測テーマ1件の重み。支持と反証例の人数、判定の目安、提案してよい確信度の上限。"""
 
+    def __init__(self, theme: dict, by_scene: dict, by_text: dict):
+        self.unit = "所属" if theme["仮説タイプ"] == "市場スケール仮説" else "人"
+        pick = lambda col: [by_scene[r] for r in split_list(theme[col]) if r in by_scene]
+        rows, against = pick("根拠"), pick("反証例")
+        yes, no = people(rows, by_text, self.unit), people(against, by_text, self.unit)
+        self.both = sorted(set(yes) & set(no))  # 両方の面を語った人は、どちらにも数えない
+        self.yes, self.no = len(set(yes) - set(no)), len(set(no) - set(yes))
+        # 判定の目安: 3人以上かつ相手の2倍以上。どちらでもなければ判断保留
+        if self.yes >= MIN_TEXTS and self.yes >= 2 * self.no:
+            self.verdict = "支持"
+        elif self.no >= MIN_TEXTS and self.no >= 2 * self.yes:
+            self.verdict = "反証"
+        else:
+            self.verdict = "判断保留"
+        first = people(rows, by_text, self.unit, primary_only=True)
+        self.limit, self.why = self.ceiling([r for who, r in first.items() if who not in no])
 
-def authors_of(rows: list, by_text: dict) -> set:
-    return {by_text[s["文章ID"]]["書き手"] for s in rows if s["文章ID"] in by_text}
+    def ceiling(self, ranks: list) -> tuple:
+        """二次情報だけなら TEXT_MAX。一次情報は、MIN_TEXTS 人が証拠の階梯の要求段（ontology の evidence-floor）
+        以上なら、その帯の上まで。支持と言えない間は TEXT_MAX を超えない。"""
+        if self.verdict != "支持":
+            return TEXT_MAX, f"判定の目安が{self.verdict}"
+        top = PRIMARY_MAX
+        for min_conf, floor in EVIDENCE_FLOOR:  # 強い順
+            n = sum(rank >= EVIDENCE_RANK[floor] for rank in ranks)
+            if n >= MIN_TEXTS:
+                return top, f"{n} {self.unit}が〈{floor}〉以上"
+            top = min_conf - 1
+        return TEXT_MAX, f"一次情報の支持は {len(ranks)} {self.unit}" if ranks else "二次情報だけ"
+
+    def __str__(self) -> str:
+        both = f"・両方 {len(self.both)}（{'・'.join(self.both)}）" if self.both else ""
+        return f"支持 {self.yes}・反証例 {self.no}{both}（{self.unit}）→ 目安は{self.verdict}"
 
 
 def theme_limit(theme: dict, by_scene: dict, by_text: dict) -> tuple:
-    """テーマ1件を根拠に提案してよい確信度の上限と、その理由。"""
+    """テーマ1件を根拠に提案してよい確信度の上限と、その理由。保留・外すのテーマでは上げられない。"""
+    if theme["判定"] != "残す":
+        return 0, f"テーマが「{theme['判定']}」"
     if theme["種別"] == "提言":
         return GUESS_MAX, "提言の効果は未検証"
     if theme["種別"] == "推測":
         return GUESS_MAX, "書かれていない推測"
-    rows = [by_scene[r] for r in split_list(theme["根拠"]) if r in by_scene]
-    against = refuting(theme, by_scene)
-    limit, why = ceiling(rows, by_text)
-    n, m = len(authors_of(rows, by_text)), len(authors_of(against, by_text))
-    if limit > TEXT_MAX and m >= n:
-        return TEXT_MAX, f"反証例が {m} 人で、支持 {n} 人と同じか多い"
-    return limit, why
+    w = Weight(theme, by_scene, by_text)
+    return w.limit, w.why
 
 
 def linked_limits(texts: list, scenes: list, themes: list) -> dict:
@@ -288,10 +314,16 @@ def linked_limits(texts: list, scenes: list, themes: list) -> dict:
     by_scene, by_text = {s["場面ID"]: s for s in scenes}, {t["文章ID"]: t for t in texts}
     out = {}
     for t in themes:
-        if t["仮説ID"] and t["判定"] == "残す":
+        if t["仮説ID"]:
             limit, why = theme_limit(t, by_scene, by_text)
-            out[t["仮説ID"]] = max(out.get(t["仮説ID"], (0,)), (limit, t["テーマID"], why))
+            out[t["仮説ID"]] = max(out.get(t["仮説ID"], (-1,)), (limit, t["テーマID"], why))
     return out
+
+
+def require_initial_limit(project, act: str, conf: int) -> None:
+    """台帳のある活動から起票する仮説の、初めの確信度を検査する（new_record.py が呼ぶ）。"""
+    if (project.wiki / "studies" / act).is_dir() and conf > TEXT_MAX:
+        raise ToolError(f"{act} で読んだ後に作る仮説の初めの確信度は {TEXT_MAX} まで（同じ材料では検証したことにならない）")
 
 
 def require_within_limit(project, act: str, hid: str, conf: int) -> None:
@@ -301,7 +333,7 @@ def require_within_limit(project, act: str, hid: str, conf: int) -> None:
     study = Study(project, act)
     limits = linked_limits(*(study.read(n) for n in ("texts", "scenes", "themes")))
     if hid not in limits:
-        raise ToolError(f"{hid} が {act} の themes.csv の「仮説ID」に無い（根拠にする「残す」のテーマに書いてから上げる）")
+        raise ToolError(f"{hid} が {act} の themes.csv の「仮説ID」に無い（根拠にするテーマに書いてから上げる）")
     limit, tid, why = limits[hid]
     if conf > limit:
         raise ToolError(f"{hid}: 確信度 {conf} には上げられない（{tid} で上げてよいのは {limit} まで。{why}）")
@@ -339,15 +371,18 @@ def check_themes(study: Study, texts: list, scenes: list, themes: list) -> tuple
             if t["判定"] == "残す" and n < MIN_TEXTS:
                 errors.append(f"{tid}: 根拠が別々の文章 {n} 件（{MIN_TEXTS} 件に足りないので「保留」にする）")
             if not t["反証例"]:
-                errors.append(f"{tid}: 反証例が空（探して無ければ「探したが無し」と書く）")
-            if t["判定"] == "残す":
-                limit, why = theme_limit(t, by_scene, by_text)
-                authors = authors_of([by_scene[r] for r in refs if r in by_scene], by_text)
-                against = authors_of(refuting(t, by_scene), by_text)
-                print(f"{tid}: 確信度は {limit} まで（{why}）。文章 {n} 件・書き手 {len(authors)} 者・反証例 {len(against)} 者"
-                      + ("。書き手が重なるので、独立した例として数えない" if len(authors) < min(n, MIN_TEXTS) else ""))
-        if t["仮説ID"] and t["判定"] != "残す":
-            errors.append(f"{tid}: 判定が「{t['判定']}」なのに仮説 {t['仮説ID']} に結び付いている")
+                errors.append(f"{tid}: 反証例が空（探して無ければ「{NO_COUNTER}」と書く）")
+            elif t["反証例"] != NO_COUNTER:
+                for r in split_list(t["反証例"]):
+                    if r not in by_scene:
+                        errors.append(f"{tid}: 反証例 {r} が scenes.csv に無い（場面ID だけを書く。説明は「別の説明」へ）")
+            for r in sorted(set(refs) & set(split_list(t["反証例"]))):
+                errors.append(f"{tid}: {r} が根拠と反証例の両方にある")
+            if t["種別"] == "観測" and t["判定"] != "外す":
+                w, limit = Weight(t, by_scene, by_text), theme_limit(t, by_scene, by_text)
+                print(f"{tid}{' ' + t['仮説ID'] if t['仮説ID'] else ''}: 文章 {n} 件。{w}。確信度の上限 {limit[0] or '（上げない）'}（{limit[1]}）")
+        if t["仮説ID"] and t["判定"] == "外す":
+            errors.append(f"{tid}: 判定が「外す」なのに仮説 {t['仮説ID']} に結び付いている")
     for hid, (limit, tid, why) in linked_limits(texts, scenes, themes).items():
         errors += check_hypothesis(study, hid, limit, tid, why)
     if not themes:
@@ -365,7 +400,9 @@ def check_hypothesis(study: Study, hid: str, limit: int, tid: str, why: str) -> 
             continue
         conf = int(row["confidence"])
         # 見るのは、この調査による引き上げ（初めの値を含む）だけ。下げる・据え置くのは常に許す
-        if f"[[{study.act}]]" in row["activity"] and conf > max(previous, limit):
+        if f"[[{study.act}]]" in row["activity"] and not previous and conf > TEXT_MAX:
+            errors.append(f"{hid}: この調査で起票したのに、初めの確信度が {conf}（読んだ後に作った仮説は {TEXT_MAX} まで）")
+        elif f"[[{study.act}]]" in row["activity"] and conf > max(previous, limit):
             errors.append(f"{hid}: この調査を根拠に確信度 {conf} へ上げている（{tid} で上げてよいのは {limit} まで。{why}）")
         previous = conf
     return errors
