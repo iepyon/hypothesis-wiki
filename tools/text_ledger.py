@@ -305,7 +305,7 @@ class Weight:
     def advice(self) -> str:
         """判定ごとの、値の決め方の目安。決めるのは人とLLM。"""
         if self.verdict == "支持":
-            step = 2 if self.no else 0 if self.yes >= 5 else 1
+            step = 2 if self.no else 0 if self.yes >= 5 and self.limit < PRIMARY_MAX else 1
             return f"上げるなら {self.limit - step} が目安"
         if self.verdict == "反証":
             return "3 へ下げる（今が 3 以下なら 2）のが目安"
@@ -395,7 +395,8 @@ def theme_line(theme: dict, by_scene: dict, by_text: dict, tested: bool) -> str:
     if not tested:
         return f"{name}: {w}。起票するなら初めの確信度は {initial_limit(limit)} まで（{why}）"
     if theme["判定"] != "残す":
-        return f"{name}: {w}。{why}なので確信度は上げられない（据え置く・下げるのはよい）"
+        then = w.advice() if w.verdict == "反証" else "据え置く・下げるのはよい"
+        return f"{name}: {w}。{why}なので確信度は上げられない（{then}）"
     return f"{name}: {w}。{w.advice()}。確信度の上限 {limit}（{why}）"
 
 

@@ -233,7 +233,9 @@ class InterviewTest(unittest.TestCase):
             self.assertIn("目安は判断保留。据え置くのが目安（対話で承認を得れば 5 まで）。確信度の上限 5", self.weigh(t, d, 反証例="A4-1 A5-1"))
             self.assertIn("支持 3・反証例 6（人）→ 目安は反証",
                           self.weigh(t, d, 反証例="A4-1 A5-1 A6-1 A7-1 A8-1 A9-1"))
-            self.assertIn("場面ID だけを書く", self.weigh(t, d, 反証例="A4-1 は困っていない"))
+            self.assertIn("上げるなら 7 が目安。確信度の上限 8",
+                          self.weigh(t, d, 根拠="A1-1 A2-1 A3-1 A4-1 A5-1", 反証例="探したが無し"))
+            self.assertIn("場面ID だけを書く", self.weigh(t, d, 根拠="A1-1 A2-1 A3-1", 反証例="A4-1 は困っていない"))
             self.assertIn("根拠と反証例の両方にある", self.weigh(t, d, 反証例="A1-1"))
 
     def test_person_on_both_sides_counts_for_neither(self):
