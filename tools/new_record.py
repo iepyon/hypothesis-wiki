@@ -5,10 +5,10 @@ LLM が手で行うと揺れる部分（採番・ID＝ファイル名＝frontmat
 関係の二重表現・.gitkeep の削除・index 再生成・起票ログ）を引き受ける。
 本文の中身（仮説文・前提・テストカード・判断理由など）は作成後に LLM が書く。
 
-    # 仮説（/formulate・/desk-research・/ingest の創発仮説）
+    # 仮説（/formulate・/text-research・/ingest の創発仮説）
     python3 tools/new_record.py H --title "…" --type 課題仮説 [--confidence 3 --reason "〈二次〉…"]
         [--source SELF-ACT-006] [--derived-from SELF-H-003] [--leads-to SELF-H-009] [--led-from SELF-H-004]
-    # 活動（/plan・/prototype・/desk-research・/chabudai・/ingest の事後作成）
+    # 活動（/plan・/prototype・/text-research・/chabudai・/ingest の事後作成）
     python3 tools/new_record.py ACT --title "…" --type interview --hypotheses SELF-H-004,SELF-H-006
         [--riskiest-assumption "…"]
     # 意思決定（/decide）。確信度スナップショット表は全仮説から機械生成する

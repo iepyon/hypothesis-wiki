@@ -49,7 +49,7 @@ AIが「規律あるWikiの保守者」として運用する。
 
 | 層 | 場所 | 編集権 |
 |---|---|---|
-| Raw Sources（不変層） | `projects/<slug>/sources/` | 人間または `/ingest`・`/desk-research` が生データを置く。AIは既存ファイルを改変しない（新規追加は可） |
+| Raw Sources（不変層） | `projects/<slug>/sources/` | 人間または `/ingest` が生データを置く。AIは既存ファイルを改変しない（新規追加は可） |
 | The Wiki（生成・保守層） | `projects/<slug>/wiki/` | AIが規約に従って作成・更新 |
 | The Schema（設定層） | `ontology.yaml`（型・関係の正本）・`CLAUDE.md`・`AGENTS.md`・`playbooks/`・`templates/`・`.claude/skills/` | 人間が合意の上で変更（全案件で共有） |
 
@@ -82,7 +82,6 @@ Claude Code でこのリポジトリを開き、スキルを呼ぶ。新しい�
 | やりたいこと                                | スキル              |
 | ------------------------------------- | ---------------- |
 | 新しい案件（プロジェクト）を雛形から作る                  | `/new-project`   |
-| 対象ドメイン・競合を実Web検索で調べ、想定ユーザの課題仮説を起票する   | `/desk-research` |
 | たくさんの記事やインタビューを読み比べ、引用つきの台帳から提言と仮説を作る（質的調査） | `/text-research` |
 | 曖昧なアイデアを反証可能な仮説に精錬する（1問ずつ深掘り）         | `/formulate`     |
 | 次に検証すべき仮説を選び、テストカードを立案する              | `/plan`          |
@@ -97,7 +96,7 @@ Claude Code でこのリポジトリを開き、スキルを呼ぶ。新しい�
 
 0. `projects/current.md` で対象案件を確認（新規なら次の手順で作る）。
 1. **`/new-project`** — 案件を `projects/<slug>/` に作り、接頭辞（例 `ACME`）と現在案件を設定する。
-2. **`/desk-research`**（任意・初期リサーチ） — 対象ドメインと競合を実Web検索で調べ、想定ユーザの状況・行動仮説と課題仮説を出典付きで起票する（確信度3-4）。相場観を掴んでから `/formulate` に入りたいときに。
+2. **`/text-research`**（任意・初期リサーチ） — 公開記事などを読み比べ、想定ユーザの状況・行動仮説と課題仮説を引用つきで起票する（確信度3-4）。相場観を掴んでから `/formulate` に入りたいときに。インタビューが溜まったあとの横断分析にも使う。
 3. **`/formulate`** — アイデアを反証可能な仮説（`<PREFIX>-H-NNN`）にする。タイプ・初期確信度・ステータスを付けて起票。
 4. **`/plan`** — 「重要 × 確信度低」の仮説を選び、検証前のテストカード（目的・方法・指標・成功基準）を持つ活動（`<PREFIX>-ACT-NNN`）を計画する。
 5. **`/prototype`** — 見せて反応を得たい仮説から、自己完結の HTML プロトタイプ（LP／2〜3画面モックアップ）を `wiki/prototypes/` に生成し、demo/interview の ACT に紐づける。
@@ -117,7 +116,6 @@ Claude Code でこのリポジトリを開き、スキルを呼ぶ。新しい�
 |---|---|
 | 「このリポジトリは何をするもの？どう使い始めればいい？」 | 使い方を説明してくれる（読むだけ） |
 | 「新しい案件『◯◯』を始めたい」 | `/new-project` が走り、案件を作る |
-| 「この分野の競合と想定ユーザの課題を調べて仮説にして」 | `/desk-research` が実Web検索で調べ、課題仮説を出典付きで起票する |
 | 「公開記事を集めて、現場の困りごとを分析して提言にまとめて」 | `/text-research` が文章を場面ごとに読み、台帳・報告書・仮説の案を作る |
 | 「インタビュー8件をまとめて分析して、仮説の確信度を見直して」 | `/text-research` が対象者をまたいで読み比べ、証拠の強さに応じて確信度の更新を提案する |
 | 「『AIが検証記録を自動でまとめてくれると助かるはず』を仮説にしたい」 | `/formulate` が反証可能な仮説に精錬する |
@@ -167,7 +165,7 @@ hypothesis-wiki/
 ├── AGENTS.md               # 非Claudeエージェント向けの入口（正典はCLAUDE.md）
 ├── README.md               # このファイル（目的・使い方）
 ├── LICENSE
-├── .claude/skills/         # AgentSkills 11個（new-project/desk-research/text-research/formulate/plan/prototype/ingest/view/decide/chabudai/lint・共有）
+├── .claude/skills/         # AgentSkills 10個（new-project/text-research/formulate/plan/prototype/ingest/view/decide/chabudai/lint・共有）
 ├── .claude/settings.json   # Claude Codeフック（sourcesガード・Stop時lint/view再生成・hooksPath自動設定）
 ├── .githooks/              # git pre-commitフック（有効化: git config core.hooksPath .githooks）
 ├── tools/                  # オントロジーローダ（ontology.py）・決定論lint（hwlint.py）・ビュー/index生成（gen_views.py）・ontology.md生成（gen_ontology_doc.py）・書き込みツール（new_record/apply_update/append_log/sync_relations/new_project/next_id・共有部品 wikiops）・読み出し（query.py）・文章調査の台帳（text_ledger.py）・テストカード不変チェック・フック実体
