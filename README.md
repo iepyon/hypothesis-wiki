@@ -83,6 +83,7 @@ Claude Code でこのリポジトリを開き、スキルを呼ぶ。新しい�
 | ------------------------------------- | ---------------- |
 | 新しい案件（プロジェクト）を雛形から作る                  | `/new-project`   |
 | 対象ドメイン・競合を実Web検索で調べ、想定ユーザの課題仮説を起票する   | `/desk-research` |
+| たくさんの記事やインタビューを読み比べ、引用つきの台帳から提言と仮説を作る（質的調査） | `/text-research` |
 | 曖昧なアイデアを反証可能な仮説に精錬する（1問ずつ深掘り）         | `/formulate`     |
 | 次に検証すべき仮説を選び、テストカードを立案する              | `/plan`          |
 | 仮説から LP／モックアップの HTML プロトタイプを生成する      | `/prototype`     |
@@ -117,6 +118,8 @@ Claude Code でこのリポジトリを開き、スキルを呼ぶ。新しい�
 | 「このリポジトリは何をするもの？どう使い始めればいい？」 | 使い方を説明してくれる（読むだけ） |
 | 「新しい案件『◯◯』を始めたい」 | `/new-project` が走り、案件を作る |
 | 「この分野の競合と想定ユーザの課題を調べて仮説にして」 | `/desk-research` が実Web検索で調べ、課題仮説を出典付きで起票する |
+| 「公開記事を集めて、現場の困りごとを分析して提言にまとめて」 | `/text-research` が文章を場面ごとに読み、台帳・報告書・仮説の案を作る |
+| 「インタビュー8件をまとめて分析して、仮説の確信度を見直して」 | `/text-research` が話し手をまたいで読み比べ、証拠の強さに応じて確信度の更新を提案する |
 | 「『AIが検証記録を自動でまとめてくれると助かるはず』を仮説にしたい」 | `/formulate` が反証可能な仮説に精錬する |
 | 「次に何を検証すべき？計画を立てて」 | `/plan` が重要×確信度低の仮説を選びテストカードを作る |
 | 「この仮説を試すためのLPを作って」 | `/prototype` が HTML の LP を生成し ACT に紐づける |
@@ -164,13 +167,13 @@ hypothesis-wiki/
 ├── AGENTS.md               # 非Claudeエージェント向けの入口（正典はCLAUDE.md）
 ├── README.md               # このファイル（目的・使い方）
 ├── LICENSE
-├── .claude/skills/         # AgentSkills 10つ（new-project/desk-research/formulate/plan/prototype/ingest/view/decide/chabudai/lint・共有）
+├── .claude/skills/         # AgentSkills 11個（new-project/desk-research/text-research/formulate/plan/prototype/ingest/view/decide/chabudai/lint・共有）
 ├── .claude/settings.json   # Claude Codeフック（sourcesガード・Stop時lint/view再生成・hooksPath自動設定）
 ├── .githooks/              # git pre-commitフック（有効化: git config core.hooksPath .githooks）
-├── tools/                  # オントロジーローダ（ontology.py）・決定論lint（hwlint.py）・ビュー/index生成（gen_views.py）・ontology.md生成（gen_ontology_doc.py）・書き込みツール（new_record/apply_update/append_log/sync_relations/new_project/next_id・共有部品 wikiops）・読み出し（query.py）・テストカード不変チェック・フック実体
+├── tools/                  # オントロジーローダ（ontology.py）・決定論lint（hwlint.py）・ビュー/index生成（gen_views.py）・ontology.md生成（gen_ontology_doc.py）・書き込みツール（new_record/apply_update/append_log/sync_relations/new_project/next_id・共有部品 wikiops）・読み出し（query.py）・文章調査の台帳（text_ledger.py）・テストカード不変チェック・フック実体
 ├── tests/                  # 上記ツールのunittest
 ├── templates/              # 雛形（hypothesis/activity/decision/interview-script/prototype-lp.html/prototype-mockup.html/project・共有）
-├── playbooks/              # ステージプレイブック（cpf/fpf/psf/spf/pmf）＋インタビュー心得（interviewing・共有）
+├── playbooks/              # ステージプレイブック（cpf/fpf/psf/spf/pmf）＋インタビュー心得（interviewing）・文章調査の心得（text-research）（共有）
 ├── docs/
 │   ├── README.md
 │   └── blog/               # 紹介記事（introducing-hypothesis-wiki.md・画像・動画）
@@ -184,6 +187,7 @@ hypothesis-wiki/
             ├── activities/<PREFIX>-ACT-NNN.md          # ＋ <PREFIX>-ACT-NNN-script.md（インタビュー台本）
             ├── decisions/<PREFIX>-DEC-NNN.md
             ├── prototypes/<PREFIX>-ACT-NNN/index.html  # /prototype の生成物
+            ├── studies/<PREFIX>-ACT-NNN/               # /text-research の台帳と報告書
             ├── views/      # 生成物（手編集禁止。例: hypotheses-list.md）
             ├── index.md    # 仮説カタログ
             ├── log.md      # 活動タイムライン（追記専用）
