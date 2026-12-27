@@ -17,14 +17,14 @@ def study(tmp, n=3):
     d = t.wiki(f"studies/{ACT}")
     texts, scenes = [], []
     for i in range(1, n + 1):
-        texts.append(dict(blank("texts"), 文章ID=f"A{i}", 素材="文章", 書き手=f"著者{i}", 題名="題", URL="https://example.com", 取得の根拠="CC BY",
+        texts.append(dict(blank("texts"), 文章ID=f"A{i}", 素材="二次情報", 書き手=f"著者{i}", 題名="題", URL="https://example.com", 取得の根拠="CC BY",
                           順番=str(i), 選び方="固定", 状態="読了", 区分="甲" if i % 2 else "乙"))
         scenes.append(dict(blank("scenes"), 場面ID=f"A{i}-1", 文章ID=f"A{i}", 場面="復旧", 主体="当番",
-                           **{"行動（引用）": f"We rolled back the deploy {i}."}, 解釈="戻した", 印="戻す", 証拠="二次"))
+                           **{"行動（引用）": f"We rolled back the deploy {i}."}, 解釈="戻した", 印="戻す", 証拠種別="二次"))
         (d / "texts" / f"A{i}.txt").write_text(
             f"# Title\n\nWe **rolled back** the\n[deploy](https://example.com/x) {i}. It’s fine.\n", encoding="utf-8")
-    themes = [dict(blank("themes"), テーマID="T01", 種類="傾向", テーマ="まず戻す", 根拠の場面="A1-1 A2-1 A3-1",
-                   合わない例="探したが無し", 判定="残す")]
+    themes = [dict(blank("themes"), テーマID="T01", 仮説タイプ="状況・行動仮説", 種別="観測", テーマ="まず戻す", 根拠="A1-1 A2-1 A3-1",
+                   反証例="探したが無し", 判定="残す")]
     save(d, texts=texts, scenes=scenes, themes=themes)
     return t, d
 
@@ -71,7 +71,7 @@ class CheckTest(unittest.TestCase):
         self.assertIn("A1-1: 困りごと（引用） が本文に無い", r.stdout)
 
     def test_article_cannot_claim_observed_behaviour(self):
-        self.assertIn("証拠 '行動' は 二次 のどれか", self.edit("scenes", 0, 証拠="行動").stdout)
+        self.assertIn("証拠種別 '行動' は 二次 のどれか", self.edit("scenes", 0, 証拠種別="行動").stdout)
 
     def test_scene_may_lack_action_but_not_every_quote(self):
         quote = "It's fine."
@@ -79,17 +79,17 @@ class CheckTest(unittest.TestCase):
         self.assertIn("引用が一つも無い", self.edit("scenes", 0, **{"行動（引用）": ""}).stdout)
 
     def test_same_author_is_noted(self):
-        self.assertIn("書き手 2 者。書き手が重なる", self.edit("texts", 0, 書き手="著者2").stdout)
+        self.assertIn("反証例 0 者。書き手が重なる", self.edit("texts", 0, 書き手="著者2").stdout)
 
     def test_guess_needs_falsifier(self):
-        self.assertIn("推測が外れる条件が無い", self.edit("scenes", 0, 推測="疲れている").stdout)
+        self.assertIn("推測が外れる条件が無い", self.edit("scenes", 0, **{"理由（推測）": "疲れている"}).stdout)
 
     def test_theme_needs_three_distinct_texts(self):
-        self.assertIn("別々の文章 1 件", self.edit("themes", 0, 根拠の場面="A1-1").stdout)
-        self.assertEqual(self.edit("themes", 0, 根拠の場面="A1-1", 判定="保留").returncode, 0)
+        self.assertIn("別々の文章 1 件", self.edit("themes", 0, 根拠="A1-1").stdout)
+        self.assertEqual(self.edit("themes", 0, 根拠="A1-1", 判定="保留").returncode, 0)
 
     def test_theme_needs_counterexample_field(self):
-        self.assertIn("合わない例が空", self.edit("themes", 0, 合わない例="").stdout)
+        self.assertIn("反証例が空", self.edit("themes", 0, 反証例="").stdout)
 
     def test_access_basis_exclusion_reason_and_order(self):
         self.assertIn("取得の根拠が無い", self.edit("texts", 0, 取得の根拠="").stdout)
@@ -106,8 +106,8 @@ class CheckTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             t, d = study(tmp)
             themes = load(d, "themes")
-            themes.append(dict(blank("themes"), テーマID="R01", 種類="提言", テーマ="戻す手順を先に作る",
-                               根拠の場面="T01", 判定="残す"))
+            themes.append(dict(blank("themes"), テーマID="R01", 仮説タイプ="ソリューション仮説", 種別="提言", テーマ="戻す手順を先に作る",
+                               根拠="T01", 判定="残す"))
             save(d, themes=themes)
             t.tool("text_ledger", "check", ACT)
             themes[0]["判定"] = "保留"
@@ -126,8 +126,8 @@ class CheckTest(unittest.TestCase):
             t.tool("text_ledger", "check", ACT)
             up = ("apply_update", "--source", ACT, "--summary", "s", "--update", "DEMO-H-001")
             r = t.tool(*up, "7", "検証済み", "〈行動〉記事3件", check=False)
-            self.assertIn("確信度 7 には上げられない（T01 で上げてよいのは 4 まで。文章だけ）", r.stderr)
-            t.tool(*up, "2", "検証中", "〈二次〉合わない例が多い")      # 下げるのは常に許す
+            self.assertIn("確信度 7 には上げられない（T01 で上げてよいのは 4 まで。二次情報だけ）", r.stderr)
+            t.tool(*up, "2", "検証中", "〈二次〉反証例が多い")      # 下げるのは常に許す
             themes[0]["仮説ID"] = ""
             save(d, themes=themes)
             self.assertIn("「仮説ID」に無い", t.tool(*up, "3", "検証中", "〈二次〉x", check=False).stderr)
@@ -147,23 +147,23 @@ class CheckTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             t, d = study(tmp)
             with (d / "themes.csv").open("a", encoding="utf-8") as f:
-                f.write("T02,傾向,a,b,c,d,e,残す,x,余分\n")
+                f.write("T02,課題仮説,観測,a,b,c,d,e,残す,x,余分\n")
             r = t.tool("text_ledger", "check", ACT, check=False)
             self.assertEqual(r.returncode, 2)
             self.assertIn("列の数が見出しと合わない", r.stderr)
 
 
 class InterviewTest(unittest.TestCase):
-    """インタビューの文章: 証拠の階梯と話し手の人数で、確信度の上限が決まる。"""
+    """一次情報（インタビューなど）: 証拠の階梯と対象者の人数で、確信度の上限が決まる。"""
 
     def interviews(self, tmp, evidence, speakers=("ア", "イ", "ウ"), **scene):
         t, d = study(tmp)
         texts, scenes = load(d, "texts"), load(d, "scenes")
         for i, (row, s) in enumerate(zip(texts, scenes), 1):
-            row.update(素材="インタビュー", 書き手=speakers[i - 1], URL=f"sources/i{i}.md", 取得の根拠="本人の同意")
-            s.update({"行動（引用）": f"毎週{i}時間かけて転記しています", "証拠": evidence}, **scene)
+            row.update(素材="一次情報", 書き手=speakers[i - 1], URL=f"sources/i{i}.md", 取得の根拠="本人の同意")
+            s.update({"行動（引用）": f"毎週{i}時間かけて転記しています", "証拠種別": evidence}, **scene)
             (t.wiki().parent / "sources" / f"i{i}.md").write_text(
-                f"聞き手: 転記は面倒ですよね\n\n話し手: 毎週{i}時間かけて転記しています。\n", encoding="utf-8")
+                f"聞き手: 転記は面倒ですよね\n\n対象者: 毎週{i}時間かけて転記しています。\n", encoding="utf-8")
         save(d, texts=texts, scenes=scenes)
         return t, d
 
@@ -189,26 +189,42 @@ class InterviewTest(unittest.TestCase):
                     self.assertIn(f"上げてよいのは {limit} まで", r.stderr)
                     self.assertEqual(r.returncode, 2)
 
+    def test_refuting_speakers_hold_the_ceiling_down(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t, d = self.interviews(tmp, "行動")
+            texts, scenes, themes = (load(d, n) for n in ("texts", "scenes", "themes"))
+            for i in (4, 5, 6):
+                texts.append(dict(texts[0], 文章ID=f"A{i}", 書き手=f"別{i}", 順番=str(i)))
+                scenes.append(dict(scenes[0], 場面ID=f"A{i}-1", 文章ID=f"A{i}"))
+            themes[0]["反証例"] = "A4-1 は困っていない。A5-1 も同じ"
+            save(d, texts=texts, scenes=scenes, themes=themes)
+            self.assertIn("T01: 確信度は 8 まで（対象者 3 人が〈実コスト〉以上）。文章 3 件・書き手 3 者・反証例 2 者",
+                          t.tool("text_ledger", "check", ACT).stdout)
+            themes[0]["反証例"] += "、A6-1 も"
+            save(d, themes=themes)
+            self.assertIn("T01: 確信度は 4 まで（反証例が 3 人で、支持 3 人と同じか多い）",
+                          t.tool("text_ledger", "check", ACT).stdout)
+
     def test_same_speaker_counts_once(self):
         self.assertIn("上げてよいのは 4 まで", self.raise_to("行動", 6, speakers=("ア", "ア", "イ")).stderr)
 
     def test_interviewer_words_are_not_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             t, d = self.interviews(tmp, "自認", **{"困りごと（引用）": "転記は面倒ですよね"})
-            self.assertIn("話し手の言葉に無い", t.tool("text_ledger", "check", ACT, check=False).stdout)
+            self.assertIn("対象者の言葉に無い", t.tool("text_ledger", "check", ACT, check=False).stdout)
 
     def test_evidence_tag_must_fit_the_source(self):
         with tempfile.TemporaryDirectory() as tmp:
             t, _ = self.interviews(tmp, "二次")
-            self.assertIn("証拠 '二次' は 発言", t.tool("text_ledger", "check", ACT, check=False).stdout)
+            self.assertIn("証拠種別 '二次' は 発言", t.tool("text_ledger", "check", ACT, check=False).stdout)
 
     def test_articles_and_interviews_are_not_added_up(self):
         with tempfile.TemporaryDirectory() as tmp:
             t, d = self.interviews(tmp, "行動")
             texts, scenes = load(d, "texts"), load(d, "scenes")
-            texts[0]["素材"], scenes[0]["証拠"] = "文章", "二次"
+            texts[0]["素材"], scenes[0]["証拠種別"] = "二次情報", "二次"
             save(d, texts=texts, scenes=scenes)
-            self.assertIn("T01: 確信度は 4 まで（インタビューの話し手 2 人）",
+            self.assertIn("T01: 確信度は 4 まで（一次情報の対象者は 2 人）",
                           t.tool("text_ledger", "check", ACT).stdout)
 
 

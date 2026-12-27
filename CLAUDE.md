@@ -136,7 +136,7 @@ demo/interview の活動（ACT）に紐づく（ACTのテストカードから�
 
 `/text-research` が作る。文章の一覧（`texts.csv`）・場面（`scenes.csv`）・テーマ（`themes.csv`）と、計画・点検・報告書の md。
 レコードではなく**活動（ACT）の付属資料**で、直しながら育てるため `sources/` には置かない。本文の控え `texts/` は git に入れない。
-材料は公開の文章でもインタビューでもよい。公開の文章だけなら〈二次〉として確信度の上限は4、インタビューは話し手の人数と証拠の階梯で上限が決まる（`tools/text_ledger.py check` が計算する）。書き方は [playbooks/text-research.md](playbooks/text-research.md)。
+材料は一次情報（インタビュー・デモ・アンケートなど）でも二次情報（公開の記事など）でもよい。二次情報だけなら確信度の上限は4、一次情報は対象者の人数と証拠の階梯で上限が決まる（`tools/text_ledger.py` が計算する）。書き方は [playbooks/text-research.md](playbooks/text-research.md)。
 
 ## 確信度とステータス（2軸・別管理）
 
