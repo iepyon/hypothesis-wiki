@@ -10,6 +10,7 @@
 
 書く前に CLAUDE.md の機械判定できる規律を検査する（wikiops.check_confidence）:
 範囲・語彙・status×確信度の矛盾・根拠の証拠種別タグ・架空データの上限・引き上げ時の証拠の階梯。
+文章調査の台帳（wiki/studies/<ACT-ID>/）がある活動なら、台帳から決まる上限も見る（text_ledger.py）。
 値（いくつに上げ下げするか）は決めない。提案 → ユーザー承認のあとで、承認された値を渡して実行する。
 
     python3 tools/apply_update.py --source SELF-ACT-006 --summary "問題インタビュー5名" --outcome 支持 \\
@@ -25,6 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hwlint import HISTORY_HEADER, entity_of, parse_id_array  # noqa: E402
 from ontology import ACT_OUTCOMES, is_fictional_activity  # noqa: E402
+from text_ledger import require_within_limit  # noqa: E402
 from wikiops import (  # noqa: E402
     Changes, ToolError, append_log_text, append_table_row, check_confidence, check_date,
     log_line, open_project, refresh_index, run, set_fm, table_cell, today,
@@ -62,6 +64,8 @@ def plan_updates(project, source: str, updates: list, fictional: bool, lower_onl
         if lower_only and new > prev:
             raise ToolError(f"{rid}: --lower-only なので確信度を上げられない（{prev}→{new}）。"
                             "机上監査では下げる／据え置くのみ")
+        if new > prev:
+            require_within_limit(project, source, rid, new)
         out.append((rid, prev, new, fm.get("status", ""), status, reason))
     return out
 

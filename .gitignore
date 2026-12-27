@@ -9,3 +9,6 @@ Thumbs.db
 # Python（決定論lint tools/ のキャッシュ）
 __pycache__/
 *.pyc
+
+# /text-research の本文の控え（著作権と個人情報のため、リポジトリに入れない）
+projects/*/wiki/studies/*/texts/

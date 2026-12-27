@@ -60,6 +60,7 @@ AIはこのファイルの規約に従って「規律あるWikiの保守者」�
    | index.md の表を再生成する（表の外の注記は手書き） | `python3 tools/gen_views.py index` |
    | 次に検証すべき仮説（4象限）／揺さぶる標的の候補を出す | `python3 tools/query.py next` ／ `python3 tools/query.py risks` |
    | 新しいプロジェクトを作る | `python3 tools/new_project.py <slug> <PREFIX> "<説明>"` |
+   | 文章調査の台帳を作る・引用を照合する・数える | `python3 tools/text_ledger.py init\|order\|check\|count\|agree <ACT-ID>` |
    | 次のIDだけ知りたい | `python3 tools/next_id.py H\|ACT\|DEC` |
 
 ## レコード種別とスキーマ
@@ -131,6 +132,12 @@ demo/interview の活動（ACT）に紐づく（ACTのテストカードから�
 `[[<PREFIX>-ACT-NNN]]` を張る）。`views/` と同格に扱い、**手編集せず再生成で上書きする**。生成しても
 確信度・ステータスは動かさない（見せて反応を得たあとの学習カード記入・確信度更新は `/ingest` に委ねる）。
 
+### 調査の台帳 `projects/<slug>/wiki/studies/<PREFIX>-ACT-NNN/`
+
+`/text-research` が作る。文章の一覧（`texts.csv`）・場面（`scenes.csv`）・テーマ（`themes.csv`）と、計画・点検・報告書の md。
+レコードではなく**活動（ACT）の付属資料**で、直しながら育てるため `sources/` には置かない。本文の控え `texts/` は git に入れない。
+材料は一次情報（インタビュー・デモ・アンケートなど）でも二次情報（公開の記事など）でもよい。二次情報だけなら確信度の上限は4、一次情報は対象者の人数と証拠の階梯で上限が決まる（`tools/text_ledger.py` が計算する）。書き方は [playbooks/text-research.md](playbooks/text-research.md)。
+
 ## 確信度とステータス（2軸・別管理）
 
 **確信度（1〜10）** — 証拠の強さの目安:
@@ -198,7 +205,7 @@ type の語彙の正本は [ontology.yaml](ontology.yaml) の `log.types`。行�
 | やりたいこと | スキル |
 |---|---|
 | 新しいプロジェクト（案件）を雛形から作成する | `/new-project` |
-| 対象ドメイン・競合を実Web検索で調べ、想定ユーザの行動/課題仮説を起票し競合を比較する | `/desk-research` |
+| たくさんの文章を横断して読み、引用つきの台帳・提言の報告書・仮説の起票や確信度の更新まで行う（質的調査。公開記事・インタビューのどちらでも） | `/text-research` |
 | 曖昧なアイデアを仮説レコードに精錬する（1問ずつ深掘り） | `/formulate` |
 | 次に検証すべき仮説の抽出とテストカード立案 | `/plan` |
 | 検証用のHTMLプロトタイプ（LP／モックアップ）を仮説から生成しdemo/interviewのACTに紐づける | `/prototype` |

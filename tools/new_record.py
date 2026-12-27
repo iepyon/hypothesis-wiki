@@ -5,10 +5,10 @@ LLM が手で行うと揺れる部分（採番・ID＝ファイル名＝frontmat
 関係の二重表現・.gitkeep の削除・index 再生成・起票ログ）を引き受ける。
 本文の中身（仮説文・前提・テストカード・判断理由など）は作成後に LLM が書く。
 
-    # 仮説（/formulate・/desk-research・/ingest の創発仮説）
+    # 仮説（/formulate・/text-research・/ingest の創発仮説）
     python3 tools/new_record.py H --title "…" --type 課題仮説 [--confidence 3 --reason "〈二次〉…"]
         [--source SELF-ACT-006] [--derived-from SELF-H-003] [--leads-to SELF-H-009] [--led-from SELF-H-004]
-    # 活動（/plan・/prototype・/desk-research・/chabudai・/ingest の事後作成）
+    # 活動（/plan・/prototype・/text-research・/chabudai・/ingest の事後作成）
     python3 tools/new_record.py ACT --title "…" --type interview --hypotheses SELF-H-004,SELF-H-006
         [--riskiest-assumption "…"]
     # 意思決定（/decide）。確信度スナップショット表は全仮説から機械生成する
@@ -27,6 +27,7 @@ from hwlint import entity_of, parse_frontmatter, parse_id_array, strip_comments 
 from next_id import next_id  # noqa: E402
 from ontology import ACT_TYPES, DEC_TYPES, H_TYPES, STAGES, is_fictional_activity  # noqa: E402
 from sync_relations import sync_text  # noqa: E402
+from text_ledger import require_initial_limit  # noqa: E402
 from wikiops import (  # noqa: E402
     Changes, ToolError, append_log_text, check_confidence, check_date, id_array,
     log_line, open_project, refresh_index, run, set_fm, table_cell, today,
@@ -84,6 +85,8 @@ def build_h(project, rid, a, stage, date, ch) -> str:
     fictional = bool(source) and is_fictional_activity(project.records[source][1], project.records[source][2])
     reason = a.reason or "初期作成（勘・思いつき）"
     conf = check_confidence(a.confidence, a.status, reason, fictional=fictional)
+    if source:
+        require_initial_limit(project, source, conf)
     derived = require(project, split_ids(a.derived_from), "H", "--derived-from")
     if len(derived) > 1:
         raise ToolError("--derived-from は1件だけ（cardinality one）")
