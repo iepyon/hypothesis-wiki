@@ -10,6 +10,7 @@
     texts/<文章ID>.txt   本文の控え。引用の照合に使う。git には入れない（.gitignore）
 
 使い方:
+    python3 tools/text_ledger.py peek                       # 読む前に、件数・最後の日付・架空かどうかだけを見る
     python3 tools/text_ledger.py init  <ACT-ID>             # 雛形から台帳一式を作る
     python3 tools/text_ledger.py order <ACT-ID> --seed 7    # 選ぶ順番をくじ引きで決める（決めた順番は変えない）
     python3 tools/text_ledger.py check <ACT-ID> [--strict]  # 引用の照合と、次へ進む条件の検査
@@ -47,6 +48,8 @@ PRIMARY = "一次情報"      # 仮説を検証するために、本人から直
 SOURCES = (PRIMARY, "二次情報")  # 二次情報 = 公開の記事・報告書・レビューなど
 SECONDARY = "二次"
 ASKER = re.compile(r"^\W*(?:聞き手|インタビュアー|質問者)\W*[:：].*$", re.M)  # 聞き手の発言は証拠にしない
+DATE = re.compile(r"(20\d{2})[-/年](\d{1,2})[-/月](\d{1,2})")
+FICTIONAL = re.compile("架空|シミュレーション")
 SAMPLING = ("固定", "追加")
 STATES = ("未読", "読了", "除外")
 KINDS = ("観測", "推測", "提言")  # 観測 = 引用に直接書かれている。推測 = 書かれていないことをこちらで推した
@@ -108,6 +111,20 @@ class Study:
             w = csv.DictWriter(f, fieldnames=fields, lineterminator="\n")
             w.writeheader()
             w.writerows(rows)
+
+
+def cmd_peek(sources: Path) -> int:
+    """テストカードを書く前に見てよいことだけを出す。中身は出さない（読んでから線を引くのを防ぐ）。"""
+    files = sorted(p for p in sources.rglob("*.md") if p.name != "README.md")
+    dates, fictional = [], 0
+    for p in files:
+        text = p.read_text(encoding="utf-8")
+        dates += ["-".join((y, m.zfill(2), d.zfill(2))) for y, m, d in DATE.findall(text)]
+        fictional += bool(FICTIONAL.search(text))
+    for p in files:
+        print(p.relative_to(sources))
+    print(f"{len(files)} 件。出てくる最後の日付 {max(dates, default='なし')}。架空・シミュレーションと書かれたもの {fictional} 件")
+    return 0
 
 
 def cmd_init(study: Study, repo: Path) -> int:
@@ -269,7 +286,10 @@ class Weight:
         self.unit = "所属" if theme["仮説タイプ"] == "市場スケール仮説" else "人"
         pick = lambda col: [by_scene[r] for r in split_list(theme[col]) if r in by_scene]
         rows, against = pick("根拠"), pick("反証例")
-        yes, no = people(rows, by_text, self.unit), people(against, by_text, self.unit)
+        # 一次情報が1件でもあれば一次情報の人だけで判定し、記事の書き手を足さない
+        mixed = any(by_text.get(s["文章ID"], {}).get("素材") == PRIMARY for s in rows + against)
+        yes, no = people(rows, by_text, self.unit, mixed), people(against, by_text, self.unit, mixed)
+        self.articles = len({s["文章ID"] for s in rows + against if s["証拠種別"] == SECONDARY}) if mixed else 0
         self.both = sorted(set(yes) & set(no))  # 両方の面を語った人は、どちらにも数えない
         self.yes, self.no = len(set(yes) - set(no)), len(set(no) - set(yes))
         # 判定の目安: 3人以上かつ相手の2倍以上。どちらでもなければ判断保留
@@ -309,7 +329,8 @@ class Weight:
 
     def __str__(self) -> str:
         both = f"・両方 {len(self.both)}（{'・'.join(self.both)}）" if self.both else ""
-        return f"支持 {self.yes}・反証例 {self.no}{both}（{self.unit}）→ 目安は{self.verdict}。{self.advice()}"
+        articles = f"。二次情報 {self.articles} 件は人数に入れていない" if self.articles else ""
+        return f"支持 {self.yes}・反証例 {self.no}{both}（{self.unit}{articles}）→ 目安は{self.verdict}"
 
 
 def theme_limit(theme: dict, by_scene: dict, by_text: dict) -> tuple:
@@ -359,13 +380,31 @@ def require_within_limit(project, act: str, hid: str, conf: int) -> None:
         raise ToolError(f"{hid}: 確信度 {conf} には上げられない（{tid} で上げてよいのは {limit} まで。{why}）")
 
 
-def theme_line(theme: dict, n: int, by_scene: dict, by_text: dict) -> str:
-    """観測テーマ1件の、人数・判定の目安・確信度の上限を1行にする。"""
+def independent(refs: list, by_scene: dict, by_text: dict) -> int:
+    """場面の、独立した例の数。文章の数と人の数の少ないほう（同じ人の2回の話も、1人の記者の3店の話も、3件とは言えない）。"""
+    rows = [by_scene[r] for r in refs if r in by_scene]
+    texts = {s["文章ID"] for s in rows}
+    who = {s["対象者"] or by_text.get(s["文章ID"], {}).get("書き手") or s["文章ID"] for s in rows}
+    return min(len(texts), len(who))
+
+
+def theme_line(theme: dict, by_scene: dict, by_text: dict, tested: bool) -> str:
+    """観測テーマ1件の、人数・判定の目安・確信度の上限を1行にする。tested = 前からある仮説を検証したテーマ。"""
     w, (limit, why) = Weight(theme, by_scene, by_text), theme_limit(theme, by_scene, by_text)
     name = f"{theme['テーマID']} {theme['仮説ID']}".strip()
+    if not tested:
+        return f"{name}: {w}。起票するなら初めの確信度は {initial_limit(limit)} まで（{why}）"
     if theme["判定"] != "残す":
-        return f"{name}: 根拠の文章 {n} 件。{w}。{why}なので確信度は上げられない"
-    return f"{name}: 根拠の文章 {n} 件。{w}。確信度の上限 {limit}（{why}。この調査で起票するなら初めは {initial_limit(limit)} まで）"
+        return f"{name}: {w}。{why}なので確信度は上げられない（据え置く・下げるのはよい）"
+    return f"{name}: {w}。{w.advice()}。確信度の上限 {limit}（{why}）"
+
+
+def born_here(study: Study, hid: str) -> bool:
+    """この調査を読んで起票した仮説か（初めの履歴行がこの活動を指す）。"""
+    if hid not in study.project.records:
+        return False
+    rows = parse_history(study.project.records[hid][2])
+    return bool(rows) and f"[[{study.act}]]" in rows[0]["activity"]
 
 
 def check_themes(study: Study, texts: list, scenes: list, themes: list) -> tuple:
@@ -396,9 +435,10 @@ def check_themes(study: Study, texts: list, scenes: list, themes: list) -> tuple
             for r in refs:
                 if r not in by_scene:
                     errors.append(f"{tid}: 根拠 {r} が scenes.csv に無い")
-            n = len({by_scene[r]["文章ID"] for r in refs if r in by_scene})
+            # 反証された仮説のテーマは、反証例の側で3件そろえばよい
+            n = max(independent(side, by_scene, by_text) for side in (refs, split_list(t["反証例"])))
             if t["判定"] == "残す" and n < MIN_TEXTS:
-                errors.append(f"{tid}: 根拠が別々の文章 {n} 件（{MIN_TEXTS} 件に足りないので「保留」にする）")
+                errors.append(f"{tid}: 別々の人が書いた・話した文章が {n} 件（{MIN_TEXTS} 件に足りないので「保留」にする）")
             if not t["反証例"]:
                 errors.append(f"{tid}: 反証例が空（探して無ければ「{NO_COUNTER}」と書く）")
             elif t["反証例"] != NO_COUNTER:
@@ -408,7 +448,7 @@ def check_themes(study: Study, texts: list, scenes: list, themes: list) -> tuple
             for r in sorted(set(refs) & set(split_list(t["反証例"]))):
                 errors.append(f"{tid}: {r} が根拠と反証例の両方にある")
             if t["種別"] == "観測" and t["判定"] != "外す":
-                print(theme_line(t, n, by_scene, by_text))
+                print(theme_line(t, by_scene, by_text, bool(t["仮説ID"]) and not born_here(study, t["仮説ID"])))
             if t["仮説タイプ"] == "市場スケール仮説":
                 blank = sorted({by_scene[r]["文章ID"] for r in refs + split_list(t["反証例"])
                                 if r in by_scene and not by_text.get(by_scene[r]["文章ID"], {}).get("所属")})
@@ -508,8 +548,8 @@ def cmd_agree(study: Study) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="/text-research の台帳を作る・検査する・数える")
-    ap.add_argument("command", choices=["init", "order", "check", "count", "agree"])
-    ap.add_argument("act", help="調査の活動ID（例 SELF-ACT-006）")
+    ap.add_argument("command", choices=["peek", "init", "order", "check", "count", "agree"])
+    ap.add_argument("act", nargs="?", help="調査の活動ID（例 SELF-ACT-006）。peek では要らない")
     ap.add_argument("--seed", type=int, help="order: くじ引きの種")
     ap.add_argument("--strict", action="store_true", help="check: 残りがあっても exit 1")
     ap.add_argument("--by", default="印", help="count: scenes.csv の列（既定 印）")
@@ -520,6 +560,10 @@ def main() -> int:
 
     repo = Path(a.repo).resolve()
     _, project, _ = open_project(repo, a.project)
+    if a.command == "peek":
+        return cmd_peek(project.wiki.parent / "sources")
+    if not a.act:
+        raise ToolError(f"{a.command} には活動ID が要る")
     study = Study(project, a.act)
     if a.command == "init":
         return cmd_init(study, repo)

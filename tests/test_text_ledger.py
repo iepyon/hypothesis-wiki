@@ -1,5 +1,6 @@
 """text_ledger（/text-research の台帳）の検査。CLI を一時リポジトリで実行する。"""
 import csv
+import re
 import tempfile
 import unittest
 
@@ -95,7 +96,7 @@ class CheckTest(unittest.TestCase):
         self.assertIn("推測が外れる条件が無い", self.edit("scenes", 0, **{"理由（推測）": "疲れている"}).stdout)
 
     def test_theme_needs_three_distinct_texts(self):
-        self.assertIn("別々の文章 1 件", self.edit("themes", 0, 根拠="A1-1").stdout)
+        self.assertIn("文章が 1 件（3 件に足りない", self.edit("themes", 0, 根拠="A1-1").stdout)
         self.assertEqual(self.edit("themes", 0, 根拠="A1-1", 判定="保留").returncode, 0)
 
     def test_theme_needs_counterexample_field(self):
@@ -210,6 +211,12 @@ class InterviewTest(unittest.TestCase):
             scenes.append(dict(scenes[0], 場面ID=f"A{i}-1", 文章ID=f"A{i}"))
         save(d, texts=texts, scenes=scenes)
 
+    def existing_hypothesis(self, t):
+        """この調査の前からある仮説を1つ作る（確信度 3）。"""
+        t.tool("new_record", "H", "--title", "h", "--type", "課題仮説", "--status", "検証中",
+               "--confidence", "3", "--reason", "〈二次〉x")
+        return "DEMO-H-001"
+
     def weigh(self, t, d, **values):
         themes = load(d, "themes")
         themes[0].update(values)
@@ -221,6 +228,7 @@ class InterviewTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             t, d = self.interviews(tmp, "行動")
             self.add_people(d, 6)
+            self.weigh(t, d, 仮説ID=self.existing_hypothesis(t))
             self.assertIn("支持 3・反証例 1（人）→ 目安は支持。上げるなら 6 が目安。確信度の上限 8", self.weigh(t, d, 反証例="A4-1"))
             self.assertIn("目安は判断保留。据え置くのが目安（対話で承認を得れば 5 まで）。確信度の上限 5", self.weigh(t, d, 反証例="A4-1 A5-1"))
             self.assertIn("支持 3・反証例 6（人）→ 目安は反証",
@@ -238,8 +246,10 @@ class InterviewTest(unittest.TestCase):
     def test_pending_theme_cannot_raise_but_can_lower(self):
         with tempfile.TemporaryDirectory() as tmp:
             t, d = self.interviews(tmp, "行動")
-            t.tool("new_record", "H", "--title", "h", "--type", "課題仮説", "--source", ACT,
-                   "--status", "検証中", "--confidence", "3", "--reason", "〈二次〉x")
+            self.existing_hypothesis(t)
+            act = t.wiki(f"activities/{ACT}.md")
+            act.write_text(re.sub(r"^hypotheses:.*$", "hypotheses: [DEMO-H-001]", act.read_text(encoding="utf-8"), flags=re.M)
+                           + "\n[[DEMO-H-001]]\n", encoding="utf-8")
             self.assertIn("テーマが「保留」なので確信度は上げられない", self.weigh(t, d, 判定="保留", 仮説ID="DEMO-H-001"))
             up = ("apply_update", "--source", ACT, "--summary", "s", "--update", "DEMO-H-001")
             self.assertEqual(t.tool(*up, "4", "検証中", "〈自認〉x", check=False).returncode, 2)
@@ -251,8 +261,26 @@ class InterviewTest(unittest.TestCase):
             for conf in ("2", "3"):
                 t.tool("new_record", "H", "--title", "h", "--type", "課題仮説", "--source", ACT,
                        "--status", "未検証", "--confidence", conf, "--reason", "〈行動〉1名")
-            self.assertNotIn("初めの確信度", self.weigh(t, d, 判定="保留", 仮説ID="DEMO-H-001"))
+            self.assertNotIn("初めの確信度が", self.weigh(t, d, 判定="保留", 仮説ID="DEMO-H-001"))
             self.assertIn("初めの確信度が 3（T01 からは 2 まで", self.weigh(t, d, 仮説ID="DEMO-H-002"))
+
+    def test_refuted_theme_may_rest_on_counterexamples(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t, d = self.interviews(tmp, "行動")
+            self.add_people(d, 3)
+            out = self.weigh(t, d, 根拠="A1-1", 反証例="A4-1 A5-1 A6-1")
+            self.assertIn("目安は反証", out)
+            self.assertNotIn("足りないので", out)
+
+    def test_peek_shows_no_content(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t, _ = study(tmp)
+            src = t.wiki("..") / "sources"
+            (src / "a.md").write_text("架空の記録\n実施日: 2026年3月9日\nアキ: 秘密の話\n", encoding="utf-8")
+            (src / "b.md").write_text("2026-02-01\n", encoding="utf-8")
+            out = t.tool("text_ledger", "peek").stdout
+            self.assertIn("2 件。出てくる最後の日付 2026-03-09。架空・シミュレーションと書かれたもの 1 件", out)
+            self.assertNotIn("秘密", out)
 
     def test_self_review_stays_on_the_todo_list(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -289,7 +317,7 @@ class InterviewTest(unittest.TestCase):
             texts, scenes = load(d, "texts"), load(d, "scenes")
             texts[0]["素材"], scenes[0]["証拠種別"] = "二次情報", "二次"
             save(d, texts=texts, scenes=scenes)
-            self.assertIn("確信度の上限 4（一次情報の支持は 2 人", t.tool("text_ledger", "check", ACT).stdout)
+            self.assertIn("支持 2・反証例 0（人。二次情報 1 件は人数に入れていない）", t.tool("text_ledger", "check", ACT).stdout)
 
 
 class OrderCountAgreeTest(unittest.TestCase):
